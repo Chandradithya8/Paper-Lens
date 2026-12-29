@@ -1,4 +1,4 @@
-"""Ground answers in reranked passages and build citations from stored metadata."""
+"""Ground answers in retrieved passages and build citations from stored metadata."""
 
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
@@ -35,9 +35,9 @@ def sources_for(selection, chunks):
     return sources
 
 
-def chat_events(question, history):
+def chat_events(question, history, *, search_type, k, rerank):
     history = history[-settings.CHAT_HISTORY_MESSAGES:]
-    chunks = retrieval.search(question, "hybrid", settings.CHAT_TOP_K, use_rerank=True)
+    chunks = retrieval.search(question, search_type, k, use_rerank=rerank)
     if not chunks:
         yield {"type": "token", "text": NO_ANSWER}
         yield {"type": "sources", "sources": []}

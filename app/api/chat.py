@@ -1,23 +1,28 @@
 import json
+from typing import Annotated
 
 import groq
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 from app.config import settings
 from app.core import rag
-from app.models.chat import ChatRequest, ChatResponse
+from app.models.chat import ChatOptions, ChatRequest, ChatResponse
 
 router = APIRouter(tags=["Chat"])
 
 
-def chat_events(request: ChatRequest):
-    if not settings.JINA_API_KEY or not settings.GROQ_API_KEY:
-        raise HTTPException(503, "Chat requires JINA_API_KEY and GROQ_API_KEY")
+def chat_events(request: ChatRequest, options: ChatOptions):
+    if not settings.GROQ_API_KEY:
+        raise HTTPException(503, "Chat requires GROQ_API_KEY")
+    if (options.search_type != "lexical" or options.rerank) and not settings.JINA_API_KEY:
+        raise HTTPException(503, "Semantic retrieval and reranking require JINA_API_KEY")
     history = [(message.role, message.content) for message in request.history]
     try:
-        yield from rag.chat_events(request.question, history)
+        yield from rag.chat_events(
+            request.question, history, search_type=options.search_type, k=options.k, rerank=options.rerank
+        )
     except (httpx.TimeoutException, groq.APITimeoutError) as exc:
         raise HTTPException(504, "Chat service timed out") from exc
     except groq.APIStatusError as exc:
@@ -30,9 +35,9 @@ def chat_events(request: ChatRequest):
 
 
 @router.post("/chat")
-def chat(request: ChatRequest) -> ChatResponse:
+def chat(request: ChatRequest, options: Annotated[ChatOptions, Query()]) -> ChatResponse:
     parts = []
-    for event in chat_events(request):
+    for event in chat_events(request, options):
         if event["type"] == "token":
             parts.append(event["text"])
         else:
@@ -42,8 +47,8 @@ def chat(request: ChatRequest) -> ChatResponse:
 
 @router.post("/chat/stream", response_class=StreamingResponse,
           responses={200: {"content": {"text/event-stream": {}}}})
-def stream_chat(request: ChatRequest):
-    events = chat_events(request)
+def stream_chat(request: ChatRequest, options: Annotated[ChatOptions, Query()]):
+    events = chat_events(request, options)
     # Resolve configuration and upstream errors before sending HTTP 200.
     first = next(events)
 

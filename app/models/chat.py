@@ -2,6 +2,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.config import settings
+
+
+class ChatOptions(BaseModel):
+    search_type: Literal["lexical", "semantic", "hybrid"] = "hybrid"
+    k: int = Field(default=settings.CHAT_TOP_K, ge=1, le=10000)
+    rerank: bool = True
+
 
 class Message(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")

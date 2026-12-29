@@ -37,6 +37,16 @@ class Settings(BaseSettings):
     JINA_EMBEDDINGS_URL: str
     JINA_API_KEY: SecretStr | None = None
 
+    JINA_RERANK_URL: str
+    JINA_RERANK_MODEL: str
+    HTTP_TIMEOUT_SECONDS: PositiveInt
+    SEARCH_DEFAULT_K: PositiveInt
+    SEARCH_SNIPPET_CHARS: PositiveInt
+    KNN_CANDIDATES: PositiveInt
+    RERANK_CANDIDATES: PositiveInt
+    RRF_WINDOW: PositiveInt
+    RRF_CONSTANT: PositiveInt
+
     def postgres(self):
         return {
             "host": self.PGHOST,

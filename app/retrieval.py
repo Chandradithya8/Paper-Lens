@@ -1,0 +1,114 @@
+"""Retrieve full chunks for search, chat and evaluation."""
+
+import ssl
+
+import httpx
+
+from app.config import ENV_FILE, settings
+
+
+def jina_request(url, payload):
+    if not settings.JINA_API_KEY:
+        raise RuntimeError("JINA_API_KEY is missing")
+    response = httpx.post(
+        url,
+        headers={"Authorization": f"Bearer {settings.JINA_API_KEY.get_secret_value()}"},
+        json=payload,
+        timeout=settings.HTTP_TIMEOUT_SECONDS,
+    )
+    return response.raise_for_status().json()
+
+
+def embed_query(query):
+    data = jina_request(settings.JINA_EMBEDDINGS_URL, {
+        "model": settings.JINA_EMBEDDING_MODEL,
+        "task": "retrieval.query",
+        "dimensions": settings.EMBEDDING_DIMS,
+        "input": [query],
+    })
+    vector = data["data"][0]["embedding"]
+    if len(vector) != settings.EMBEDDING_DIMS:
+        raise ValueError("Query dimensions do not match the index")
+    return vector
+
+
+def elastic_search(k, **clause):
+    tls = ssl.create_default_context(cafile=str(ENV_FILE.parent / settings.ES_CA_CERT))
+    with httpx.Client(
+        base_url=settings.ES_URL,
+        auth=(settings.ES_USERNAME, settings.ES_PASSWORD.get_secret_value()),
+        verify=tls,
+        timeout=settings.HTTP_TIMEOUT_SECONDS,
+    ) as client:
+        response = client.post(
+            f"/{settings.ES_INDEX}/_search",
+            extensions={"sni_hostname": settings.ES_TLS_NAME},
+            json={
+                "size": k,
+                "_source": ["paper_id", "title", "url", "page", "text"],
+                **clause,
+            },
+        )
+    hits = response.raise_for_status().json()["hits"]["hits"]
+    return [{"id": hit["_id"], "score": hit["_score"], **hit["_source"]} for hit in hits]
+
+
+def lexical_search(query, k):
+    return elastic_search(k, query={"match": {"text": query}})
+
+
+def semantic_search(query, k):
+    return elastic_search(k, knn={
+        "field": "embedding",
+        "query_vector": embed_query(query),
+        "k": k,
+        "num_candidates": max(k, settings.KNN_CANDIDATES),
+    })
+
+
+def reciprocal_rank_fusion(lexical, semantic, k):
+    # BM25 and cosine scores use different scales. Combine their 1-based ranks.
+    merged = {}
+    for ranking in (lexical, semantic):
+        for rank, chunk in enumerate(ranking, start=1):
+            key = chunk["id"]
+            if key not in merged:
+                merged[key] = {**chunk, "score": 0.0}
+            merged[key]["score"] += 1 / (settings.RRF_CONSTANT + rank)
+    return sorted(merged.values(), key=lambda chunk: chunk["score"], reverse=True)[:k]
+
+
+def hybrid_search(query, k):
+    # Retrieve beyond the requested top k so lower-ranked matches can move up.
+    window = max(k, settings.RRF_WINDOW)
+    lexical = lexical_search(query, window)
+    semantic = semantic_search(query, window)
+    return reciprocal_rank_fusion(lexical, semantic, k)
+
+
+def rerank(query, chunks, k):
+    """Score full passages with Jina and preserve their source metadata."""
+    if not chunks:
+        return []
+    data = jina_request(settings.JINA_RERANK_URL, {
+        "model": settings.JINA_RERANK_MODEL,
+        "query": query,
+        "documents": [chunk["text"] for chunk in chunks],
+        "top_n": min(k, len(chunks)),
+    })
+    return [
+        {**chunks[result["index"]], "score": result["relevance_score"]}
+        for result in data["results"][:k]
+    ]
+
+
+def search(query, search_type, k, *, use_rerank=False):
+    methods = {
+        "lexical": lexical_search,
+        "semantic": semantic_search,
+        "hybrid": hybrid_search,
+    }
+    # Rerank a wider shortlist so a chunk outside the first k can move up.
+    limit = max(k, settings.RERANK_CANDIDATES) if use_rerank else k
+    chunks = methods[search_type](query, limit)
+    return rerank(query, chunks, k) if use_rerank else chunks

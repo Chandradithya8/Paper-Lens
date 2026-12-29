@@ -112,3 +112,23 @@ def search(query, search_type, k, *, use_rerank=False):
     limit = max(k, settings.RERANK_CANDIDATES) if use_rerank else k
     chunks = methods[search_type](query, limit)
     return rerank(query, chunks, k) if use_rerank else chunks
+
+
+def make_snippet(text, query):
+    text = " ".join(text.split())
+    limit = settings.SEARCH_SNIPPET_CHARS
+    if len(text) <= limit:
+        return text
+
+    # Center exact matches, even when they occur near the end of a chunk.
+    phrase = " ".join(query.split())
+    match = text.lower().find(phrase.lower())
+    if match < 0:
+        return text[:limit - 1].rstrip() + "…"
+    start = max(0, match - max(0, limit - len(phrase)) // 2)
+    start = min(start, len(text) - limit + 1)
+    prefix = "…" if start else ""
+    end = start + limit - len(prefix)
+    if end >= len(text):
+        return prefix + text[start:].lstrip()
+    return prefix + text[start:end - 1].strip() + "…"

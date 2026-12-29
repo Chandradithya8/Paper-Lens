@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     PG_MAINTENANCE_DB: str
     APP_DB: str
 
+    AIRFLOW_DAG_ID: str
     AIRFLOW_URL: str
     AIRFLOW_USERNAME: str
     AIRFLOW_PASSWORD: SecretStr
@@ -39,6 +40,7 @@ class Settings(BaseSettings):
 
     JINA_RERANK_URL: str
     JINA_RERANK_MODEL: str
+    STARTUP_TIMEOUT_SECONDS: PositiveInt = 10
     HTTP_TIMEOUT_SECONDS: PositiveInt
     SEARCH_DEFAULT_K: PositiveInt
     SEARCH_SNIPPET_CHARS: PositiveInt
@@ -46,6 +48,12 @@ class Settings(BaseSettings):
     RERANK_CANDIDATES: PositiveInt
     RRF_WINDOW: PositiveInt
     RRF_CONSTANT: PositiveInt
+
+    GROQ_BASE_URL: str
+    GROQ_MODEL: str
+    GROQ_API_KEY: SecretStr | None = None
+    CHAT_HISTORY_MESSAGES: PositiveInt
+    CHAT_TOP_K: PositiveInt
 
     def postgres(self):
         return {

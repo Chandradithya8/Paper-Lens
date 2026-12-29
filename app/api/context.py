@@ -2,7 +2,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 
 from app.core import context, db
-from app.models.context import ContextRequest, Paper
+from app.models.context import ContextRequest, Paper, PaperStatus
 
 router = APIRouter(tags=["Context"])
 
@@ -28,3 +28,12 @@ async def add_paper(request: ContextRequest) -> Paper:
 @router.get("/context")
 def list_papers() -> list[Paper]:
     return db.list_papers()
+
+
+@router.get("/context/{paper_id:path}/status", responses={404: {"description": "Paper not found"}})
+def get_paper_status(paper_id: str) -> PaperStatus:
+    """Look up an arXiv ID, including legacy IDs such as hep-th/9901001."""
+    paper = db.get_paper_status(paper_id)
+    if paper is None:
+        raise HTTPException(404, "Paper not found")
+    return PaperStatus(**paper)

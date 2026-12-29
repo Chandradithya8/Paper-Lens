@@ -79,3 +79,11 @@ def list_papers():
         return conn.execute("""
             SELECT paper_id, url, title, status FROM public.papers ORDER BY created_at DESC
         """).fetchall()
+
+
+def get_paper_status(paper_id):
+    with psycopg.connect(**settings.postgres(), row_factory=dict_row) as conn:
+        return conn.execute("""
+            SELECT paper_id, title, status, error
+            FROM public.papers WHERE paper_id = %s
+        """, (paper_id,)).fetchone()

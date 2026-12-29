@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+IngestionStatus = Literal["processing", "succeeded", "failed"]
+
 
 class ContextRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
@@ -13,4 +15,11 @@ class Paper(BaseModel):
     paper_id: str
     url: str
     title: str | None
-    status: Literal["processing", "succeeded", "failed"]
+    status: IngestionStatus
+
+
+class PaperStatus(BaseModel):
+    paper_id: str
+    title: str | None
+    status: IngestionStatus
+    error: str | None

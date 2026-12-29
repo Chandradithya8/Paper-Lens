@@ -5,15 +5,16 @@ import ssl
 import httpx
 import psycopg
 
-from app import config, db
+from app import db
+from app.config import ENV_FILE, settings
 
 
 def verify_airflow():
-    with httpx.Client(base_url=config.AIRFLOW_URL) as client:
+    with httpx.Client(base_url=settings.AIRFLOW_URL) as client:
         version = client.get("/api/v2/version").raise_for_status().json()["version"]
         response = client.post("/auth/token", json={
-            "username": config.required("AIRFLOW_USERNAME"),
-            "password": config.required("AIRFLOW_PASSWORD"),
+            "username": settings.AIRFLOW_USERNAME,
+            "password": settings.AIRFLOW_PASSWORD.get_secret_value(),
         })
         token = response.raise_for_status().json()["access_token"]
         client.get("/api/v2/dags", params={"limit": 1},
@@ -30,18 +31,18 @@ def setup_index():
         "text": {"type": "text"},
         "embedding": {
             "type": "dense_vector",
-            "dims": config.EMBEDDING_DIMS,
+            "dims": settings.EMBEDDING_DIMS,
             "index": True,
             "similarity": "cosine",
         },
     }
-    index = config.ES_INDEX
-    auth = (config.required("ES_USERNAME"), config.required("ES_PASSWORD"))
-    tls = ssl.create_default_context(cafile=str(config.ES_CA_CERT))
+    index = settings.ES_INDEX
+    auth = (settings.ES_USERNAME, settings.ES_PASSWORD.get_secret_value())
+    tls = ssl.create_default_context(cafile=str(ENV_FILE.parent / settings.ES_CA_CERT))
     # The local port forward serves a certificate for the Kubernetes service.
-    with httpx.Client(base_url=config.ES_URL, auth=auth, verify=tls) as client:
+    with httpx.Client(base_url=settings.ES_URL, auth=auth, verify=tls) as client:
         def request(method, path, **kwargs):
-            return client.request(method, path, extensions={"sni_hostname": config.ES_TLS_NAME}, **kwargs)
+            return client.request(method, path, extensions={"sni_hostname": settings.ES_TLS_NAME}, **kwargs)
 
         version = request("GET", "/").raise_for_status().json()["version"]["number"]
         exists = request("HEAD", f"/{index}")

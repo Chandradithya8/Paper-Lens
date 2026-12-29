@@ -1,24 +1,50 @@
+"""Local app settings. Process environment variables override the project .env."""
+
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
+from pydantic import PositiveInt, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ROOT = Path(__file__).resolve().parents[1]
-load_dotenv(ROOT / ".env", interpolate=False)
-
-
-def required(name):
-    value = os.getenv(name)
-    if not value:
-        raise ValueError(f"Set {name} in .env")
-    return value
+ENV_FILE = Path(os.getenv("PAPERLENS_ENV", Path(__file__).resolve().parents[1] / ".env"))
 
 
-APP_DB = required("APP_DB")
-PG_MAINTENANCE_DB = required("PG_MAINTENANCE_DB")
-AIRFLOW_URL = required("AIRFLOW_URL")
-ES_URL = required("ES_URL")
-ES_TLS_NAME = required("ES_TLS_NAME")
-ES_CA_CERT = ROOT / required("ES_CA_CERT")
-ES_INDEX = required("ES_INDEX")
-EMBEDDING_DIMS = int(required("EMBEDDING_DIMS"))
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE, extra="ignore", hide_input_in_errors=True, env_ignore_empty=True
+    )
+
+    PGHOST: str
+    PGPORT: PositiveInt
+    PGUSER: str
+    PGPASSWORD: SecretStr
+    PG_MAINTENANCE_DB: str
+    APP_DB: str
+
+    AIRFLOW_URL: str
+    AIRFLOW_USERNAME: str
+    AIRFLOW_PASSWORD: SecretStr
+
+    ES_URL: str
+    ES_TLS_NAME: str
+    ES_CA_CERT: Path
+    ES_USERNAME: str
+    ES_PASSWORD: SecretStr
+    ES_INDEX: str
+    EMBEDDING_DIMS: PositiveInt
+
+    JINA_EMBEDDING_MODEL: str
+    JINA_EMBEDDINGS_URL: str
+    JINA_API_KEY: SecretStr | None = None
+
+    def postgres(self):
+        return {
+            "host": self.PGHOST,
+            "port": self.PGPORT,
+            "user": self.PGUSER,
+            "password": self.PGPASSWORD.get_secret_value(),
+            "dbname": self.APP_DB,
+        }
+
+
+settings = Settings()

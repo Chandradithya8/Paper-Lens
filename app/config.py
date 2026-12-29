@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from pydantic import PositiveInt, SecretStr
+from pydantic import PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(os.getenv("PAPERLENS_ENV", Path(__file__).resolve().parents[1] / ".env"))
@@ -54,6 +54,12 @@ class Settings(BaseSettings):
     GROQ_API_KEY: SecretStr | None = None
     CHAT_HISTORY_MESSAGES: PositiveInt
     CHAT_TOP_K: PositiveInt
+
+    @field_validator("GROQ_BASE_URL")
+    @classmethod
+    def groq_root(cls, value):
+        # The Groq SDK appends /openai/v1 itself. Accept older .env files too.
+        return value.rstrip("/").removesuffix("/openai/v1")
 
     def postgres(self):
         return {

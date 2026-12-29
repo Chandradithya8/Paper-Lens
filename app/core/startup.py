@@ -111,7 +111,7 @@ async def initialize():
             {settings.JINA_EMBEDDING_MODEL, settings.JINA_RERANK_MODEL}, settings.JINA_API_KEY,
         ),
         check_models(
-            "Groq", settings.GROQ_BASE_URL.rstrip("/") + "/models",
+            "Groq", settings.GROQ_BASE_URL + "/openai/v1/models",
             {settings.GROQ_MODEL}, settings.GROQ_API_KEY,
         ),
     )

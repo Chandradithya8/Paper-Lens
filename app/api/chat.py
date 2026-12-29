@@ -20,6 +20,11 @@ def chat_events(request: ChatRequest):
         yield from rag.chat_events(request.question, history)
     except (httpx.TimeoutException, groq.APITimeoutError) as exc:
         raise HTTPException(504, "Chat service timed out") from exc
+    except groq.APIStatusError as exc:
+        detail = f"Groq rejected the chat request (HTTP {exc.status_code})."
+        if exc.status_code == 404:
+            detail += " Check GROQ_BASE_URL and GROQ_MODEL."
+        raise HTTPException(502, detail) from exc
     except (httpx.HTTPError, groq.GroqError, OSError, ValueError, KeyError) as exc:
         raise HTTPException(502, "Could not retrieve or generate an answer") from exc
 

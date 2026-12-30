@@ -68,9 +68,6 @@ def setup_index(client: httpx.Client):
 
 async def check_models(provider, url, models, api_key):
     """Check model availability without submitting a billable inference request."""
-    if not api_key:
-        logger.warning("%s API key missing. Features that need %s are unavailable.", provider, provider)
-        return
 
     # Jina publishes its model list without authentication. Groq requires a key.
     headers = {}

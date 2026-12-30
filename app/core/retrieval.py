@@ -8,8 +8,6 @@ from app.config import ENV_FILE, settings
 
 
 def jina_request(url, payload):
-    if not settings.JINA_API_KEY:
-        raise RuntimeError("JINA_API_KEY is missing")
     response = httpx.post(
         url,
         headers={"Authorization": f"Bearer {settings.JINA_API_KEY.get_secret_value()}"},

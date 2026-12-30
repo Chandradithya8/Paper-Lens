@@ -7,7 +7,6 @@ IngestionStatus = Literal["processing", "succeeded", "failed"]
 
 class ContextRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
     url: str = Field(min_length=1)
 
 

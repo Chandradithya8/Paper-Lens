@@ -18,16 +18,16 @@ HERE = Path(__file__).resolve().parent
 class UISettings(BaseSettings):
     # The UI can run independently, without any database or provider credentials.
     model_config = SettingsConfigDict(
-        env_file=os.getenv("PAPERLENS_ENV", HERE.parents[1] / ".env"), extra="ignore"
+        env_file=os.getenv("PAPERLENS_ENV", HERE.parents[1] / ".env"), extra="ignore", env_ignore_empty=True
     )
-    API_BASE_URL: str
-    UI_HOST: str
-    UI_PORT: PositiveInt
-    UI_POLL_SECONDS: PositiveInt
-    HTTP_TIMEOUT_SECONDS: PositiveInt
-    SEARCH_DEFAULT_K: PositiveInt
-    CHAT_TOP_K: PositiveInt
-    CHAT_HISTORY_MESSAGES: PositiveInt
+    API_BASE_URL: str = "http://paperlens-api.services-core.svc.cluster.local:8000"
+    UI_HOST: str = "0.0.0.0"
+    UI_PORT: PositiveInt = 7860
+    UI_POLL_SECONDS: PositiveInt = 3
+    HTTP_TIMEOUT_SECONDS: PositiveInt = 60
+    SEARCH_DEFAULT_K: PositiveInt = 5
+    CHAT_TOP_K: PositiveInt = 5
+    CHAT_HISTORY_MESSAGES: PositiveInt = 6
 
 
 settings = UISettings()

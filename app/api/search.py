@@ -17,12 +17,19 @@ def search(
     search_type: Literal["lexical", "semantic", "hybrid"],
     k: Annotated[int, Query(ge=1, le=10000)] = settings.SEARCH_DEFAULT_K,
     rerank: bool = False,
-    unique_papers: Annotated[bool, Query(
-        description="Return up to k distinct papers with their best matching snippet and no page number."
-    )] = False,
+    unique_papers: Annotated[bool, Query()] = False,
 ) -> list[SearchResult] | list[PaperResult]:
-    if (search_type != "lexical" or rerank) and not settings.JINA_API_KEY:
-        raise HTTPException(503, "Semantic retrieval and reranking require JINA_API_KEY")
+    """Search indexed papers and return up to `k` ranked matches.
+
+    Send `query` in the request body. Set `search_type` to `lexical` for keyword
+    matches, `semantic` for vector similarity or `hybrid` to combine both rankings
+    with reciprocal rank fusion. Set `rerank=true` to rerank candidates with Jina.
+
+    By default, each result includes a passage snippet, page number, score and
+    paper details. With `unique_papers=true`, the API keeps the highest-ranked
+    passage per paper after ranking and omits the page number. The candidate
+    list may contain fewer than `k` distinct papers.
+    """
 
     try:
         chunks = retrieval.search(

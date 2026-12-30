@@ -63,7 +63,7 @@ def chat_events(es_client, question, history, *, search_type, k, rerank):
         header += token
         if "\n" in header:
             break
-    selection, _, answer = header.partition("\n")
+    selection, _, answer = header.partition("\n") # eg: "1,3\nThe answer is..." -> ("1,3", "\n", "The answer is...")
     if selection.strip().upper() == "NONE":
         yield {"type": "token", "text": NO_ANSWER}
         yield {"type": "sources", "sources": []}
@@ -72,7 +72,7 @@ def chat_events(es_client, question, history, *, search_type, k, rerank):
     sources = sources_for(selection, chunks)
     if answer:
         yield {"type": "token", "text": answer}
-    for token in tokens:
+    for token in tokens: # continue from where we left off, yielding the rest of the answer
         if token:
             yield {"type": "token", "text": token}
     yield {"type": "sources", "sources": sources}

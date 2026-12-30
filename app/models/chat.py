@@ -13,14 +13,12 @@ class ChatOptions(BaseModel):
 
 class Message(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
     role: Literal["user", "assistant"]
     content: str = Field(min_length=1)
 
 
 class ChatRequest(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
-
     question: str = Field(min_length=1)
     history: list[Message] = Field(default_factory=list)
 

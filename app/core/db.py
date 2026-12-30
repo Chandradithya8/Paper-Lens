@@ -1,8 +1,21 @@
 import psycopg
 from psycopg import sql
 from psycopg.rows import dict_row
+from psycopg_pool import AsyncConnectionPool
 
 from app.config import settings
+
+
+def create_pool():
+    return AsyncConnectionPool(
+        open=False,
+        kwargs={**settings.postgres(), "row_factory": dict_row,
+                "connect_timeout": settings.STARTUP_TIMEOUT_SECONDS},
+        min_size=settings.DB_POOL_MIN_SIZE,
+        max_size=settings.DB_POOL_MAX_SIZE,
+        timeout=settings.DB_POOL_TIMEOUT,
+        check=AsyncConnectionPool.check_connection,
+    )
 
 
 def setup_database():
@@ -46,9 +59,9 @@ def setup_database():
         """)
 
 
-async def claim_paper(paper_id, url):
+async def claim_paper(pool, paper_id, url):
     """Only a new or failed paper returns a row from the atomic upsert."""
-    async with await psycopg.AsyncConnection.connect(**settings.postgres(), row_factory=dict_row) as conn:
+    async with pool.connection() as conn:
         cursor = await conn.execute("""
             INSERT INTO public.papers (paper_id, url) VALUES (%s, %s)
             ON CONFLICT (paper_id) DO UPDATE
@@ -66,24 +79,26 @@ async def claim_paper(paper_id, url):
         return await cursor.fetchone(), False
 
 
-async def fail_trigger(paper_id, error):
-    async with await psycopg.AsyncConnection.connect(**settings.postgres()) as conn:
+async def fail_trigger(pool, paper_id, error):
+    async with pool.connection() as conn:
         await conn.execute("""
             UPDATE public.papers SET status = 'failed', error = %s, updated_at = now()
             WHERE paper_id = %s AND status = 'processing'
         """, (error, paper_id))
 
 
-def list_papers():
-    with psycopg.connect(**settings.postgres(), row_factory=dict_row) as conn:
-        return conn.execute("""
+async def list_papers(pool):
+    async with pool.connection() as conn:
+        cursor = await conn.execute("""
             SELECT paper_id, url, title, status FROM public.papers ORDER BY created_at DESC
-        """).fetchall()
+        """)
+        return await cursor.fetchall()
 
 
-def get_paper_status(paper_id):
-    with psycopg.connect(**settings.postgres(), row_factory=dict_row) as conn:
-        return conn.execute("""
+async def get_paper_status(pool, paper_id):
+    async with pool.connection() as conn:
+        cursor = await conn.execute("""
             SELECT paper_id, title, status, error
             FROM public.papers WHERE paper_id = %s
-        """, (paper_id,)).fetchone()
+        """, (paper_id,))
+        return await cursor.fetchone()

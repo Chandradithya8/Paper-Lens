@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     PGPASSWORD: SecretStr
     PG_MAINTENANCE_DB: str
     APP_DB: str
+    DB_POOL_MIN_SIZE: PositiveInt = 1
+    DB_POOL_MAX_SIZE: PositiveInt = 5
+    DB_POOL_TIMEOUT: PositiveInt = 10
 
     AIRFLOW_DAG_ID: str
     AIRFLOW_URL: str
@@ -32,6 +35,9 @@ class Settings(BaseSettings):
     ES_USERNAME: str
     ES_PASSWORD: SecretStr
     ES_INDEX: str
+    ES_POOL_MAX_SIZE: PositiveInt = 10
+    ES_POOL_TIMEOUT: PositiveInt = 10
+    ES_KEEPALIVE_SECONDS: PositiveInt = 30
     EMBEDDING_DIMS: PositiveInt
 
     JINA_EMBEDDING_MODEL: str

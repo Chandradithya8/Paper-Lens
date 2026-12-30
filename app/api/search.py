@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from app.config import settings
 from app.core import retrieval
@@ -13,6 +13,7 @@ router = APIRouter(tags=["Search"])
 @router.post("/search")
 def search(
     request: SearchRequest,
+    http: Request,
     search_type: Literal["lexical", "semantic", "hybrid"],
     k: Annotated[int, Query(ge=1, le=10000)] = settings.SEARCH_DEFAULT_K,
     rerank: bool = False,
@@ -25,7 +26,8 @@ def search(
 
     try:
         chunks = retrieval.search(
-            request.query, search_type, k, use_rerank=rerank, unique_papers=unique_papers
+            http.app.state.es_client, request.query, search_type, k,
+            use_rerank=rerank, unique_papers=unique_papers,
         )
     except httpx.TimeoutException as exc:
         raise HTTPException(504, "Search service timed out") from exc

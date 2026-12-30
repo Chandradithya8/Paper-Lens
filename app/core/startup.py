@@ -2,11 +2,10 @@
 
 import asyncio
 import logging
-import ssl
 
 import httpx
 
-from app.config import ENV_FILE, settings
+from app.config import settings
 from app.core import db
 from app.core.context import airflow_client
 
@@ -22,7 +21,7 @@ async def verify_airflow():
                 raise RuntimeError(f"Airflow {component} is unhealthy")
 
 
-def setup_index():
+def setup_index(client: httpx.Client):
     fields = {
         "paper_id": {"type": "keyword"},
         "title": {"type": "text"},
@@ -37,36 +36,34 @@ def setup_index():
         },
     }
     index = settings.ES_INDEX
-    auth = (settings.ES_USERNAME, settings.ES_PASSWORD.get_secret_value())
-    tls = ssl.create_default_context(cafile=str(ENV_FILE.parent / settings.ES_CA_CERT))
     # The local port forward serves a certificate for the Kubernetes service.
-    with httpx.Client(
-        base_url=settings.ES_URL, auth=auth, verify=tls, timeout=settings.STARTUP_TIMEOUT_SECONDS
-    ) as client:
-        def request(method, path, **kwargs):
-            return client.request(method, path, extensions={"sni_hostname": settings.ES_TLS_NAME}, **kwargs)
+    def request(method, path, **kwargs):
+        return client.request(
+            method, path, timeout=settings.STARTUP_TIMEOUT_SECONDS,
+            extensions={"sni_hostname": settings.ES_TLS_NAME}, **kwargs
+        )
 
-        exists = request("HEAD", f"/{index}")
-        if exists.status_code == 404:
-            created = request("PUT", f"/{index}", json={"mappings": {"properties": fields}})
-            # A second worker may have created the index after our HEAD request.
-            if created.status_code != 400 or created.json()["error"]["type"] != "resource_already_exists_exception":
-                created.raise_for_status()
-        else:
-            exists.raise_for_status()
+    exists = request("HEAD", f"/{index}")
+    if exists.status_code == 404:
+        created = request("PUT", f"/{index}", json={"mappings": {"properties": fields}})
+        # A second worker may have created the index after our HEAD request.
+        if created.status_code != 400 or created.json()["error"]["type"] != "resource_already_exists_exception":
+            created.raise_for_status()
+    else:
+        exists.raise_for_status()
 
-        mapping = request("GET", f"/{index}/_mapping").raise_for_status().json()
-        actual = mapping[index]["mappings"].get("properties", {})
-        for field, expected in fields.items():
-            if not expected.items() <= actual.get(field, {}).items():
-                raise ValueError(f"Incompatible mapping for {index}.{field}")
+    mapping = request("GET", f"/{index}/_mapping").raise_for_status().json()
+    actual = mapping[index]["mappings"].get("properties", {})
+    for field, expected in fields.items():
+        if not expected.items() <= actual.get(field, {}).items():
+            raise ValueError(f"Incompatible mapping for {index}.{field}")
 
-        response = request("GET", f"/_cluster/health/{index}")
-        status = response.raise_for_status().json()["status"]
-        if status == "yellow":
-            logger.warning("Elasticsearch %s has unassigned replicas. Primary shards are available.", index)
-        elif status != "green":
-            raise RuntimeError(f"Index {index} health is {status}")
+    response = request("GET", f"/_cluster/health/{index}")
+    status = response.raise_for_status().json()["status"]
+    if status == "yellow":
+        logger.warning("Elasticsearch %s has unassigned replicas. Primary shards are available.", index)
+    elif status != "green":
+        raise RuntimeError(f"Index {index} health is {status}")
 
 
 async def check_models(provider, url, models, api_key):
@@ -92,10 +89,10 @@ async def check_models(provider, url, models, api_key):
         logger.warning("Could not verify %s models: %s", provider, exc)
 
 
-async def initialize():
+async def initialize(es_client: httpx.Client):
     checks = (
         ("PostgreSQL", lambda: asyncio.to_thread(db.setup_database)),
-        ("Elasticsearch", lambda: asyncio.to_thread(setup_index)),
+        ("Elasticsearch", lambda: asyncio.to_thread(setup_index, es_client)),
         ("Airflow", verify_airflow),
     )
     for service, check in checks:

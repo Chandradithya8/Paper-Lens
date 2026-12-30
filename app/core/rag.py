@@ -36,9 +36,9 @@ def sources_for(selection, chunks):
     return [{**paper, "pages": sorted(paper["pages"])} for paper in papers.values()]
 
 
-def chat_events(question, history, *, search_type, k, rerank):
+def chat_events(es_client, question, history, *, search_type, k, rerank):
     history = history[-settings.CHAT_HISTORY_MESSAGES:]
-    chunks = retrieval.search(question, search_type, k, use_rerank=rerank)
+    chunks = retrieval.search(es_client, question, search_type, k, use_rerank=rerank)
     if not chunks:
         yield {"type": "token", "text": NO_ANSWER}
         yield {"type": "sources", "sources": []}

@@ -32,33 +32,41 @@ def embed_query(query):
     return vector
 
 
-def elastic_search(k, **clause):
+def create_es_client():
     tls = ssl.create_default_context(cafile=str(ENV_FILE.parent / settings.ES_CA_CERT))
-    with httpx.Client(
+    return httpx.Client(
         base_url=settings.ES_URL,
         auth=(settings.ES_USERNAME, settings.ES_PASSWORD.get_secret_value()),
         verify=tls,
-        timeout=settings.HTTP_TIMEOUT_SECONDS,
-    ) as client:
-        response = client.post(
-            f"/{settings.ES_INDEX}/_search",
-            extensions={"sni_hostname": settings.ES_TLS_NAME},
-            json={
-                "size": k,
-                "_source": ["paper_id", "title", "url", "page", "text"],
-                **clause,
-            },
-        )
+        timeout=httpx.Timeout(settings.HTTP_TIMEOUT_SECONDS, pool=settings.ES_POOL_TIMEOUT),
+        limits=httpx.Limits(
+            max_connections=settings.ES_POOL_MAX_SIZE,
+            max_keepalive_connections=settings.ES_POOL_MAX_SIZE,
+            keepalive_expiry=settings.ES_KEEPALIVE_SECONDS,
+        ),
+    )
+
+
+def elastic_search(client, k, **clause):
+    response = client.post(
+        f"/{settings.ES_INDEX}/_search",
+        extensions={"sni_hostname": settings.ES_TLS_NAME},
+        json={
+            "size": k,
+            "_source": ["paper_id", "title", "url", "page", "text"],
+            **clause,
+        },
+    )
     hits = response.raise_for_status().json()["hits"]["hits"]
     return [{"id": hit["_id"], "score": hit["_score"], **hit["_source"]} for hit in hits]
 
 
-def lexical_search(query, k):
-    return elastic_search(k, query={"match": {"text": query}})
+def lexical_search(client, query, k):
+    return elastic_search(client, k, query={"match": {"text": query}})
 
 
-def semantic_search(query, k):
-    return elastic_search(k, knn={
+def semantic_search(client, query, k):
+    return elastic_search(client, k, knn={
         "field": "embedding",
         "query_vector": embed_query(query),
         "k": k,
@@ -78,11 +86,11 @@ def reciprocal_rank_fusion(lexical, semantic, k):
     return sorted(merged.values(), key=lambda chunk: chunk["score"], reverse=True)[:k]
 
 
-def hybrid_search(query, k):
+def hybrid_search(client, query, k):
     # Retrieve beyond the requested top k so lower-ranked matches can move up.
     window = max(k, settings.RRF_WINDOW)
-    lexical = lexical_search(query, window)
-    semantic = semantic_search(query, window)
+    lexical = lexical_search(client, query, window)
+    semantic = semantic_search(client, query, window)
     return reciprocal_rank_fusion(lexical, semantic, k)
 
 
@@ -102,7 +110,7 @@ def rerank(query, chunks, k):
     ]
 
 
-def search(query, search_type, k, *, use_rerank=False, unique_papers=False):
+def search(client: httpx.Client, query, search_type, k, *, use_rerank=False, unique_papers=False):
     methods = {
         "lexical": lexical_search,
         "semantic": semantic_search,
@@ -110,7 +118,7 @@ def search(query, search_type, k, *, use_rerank=False, unique_papers=False):
     }
     # Look beyond the first k passages when ranking or grouping by paper.
     limit = max(k, settings.RERANK_CANDIDATES) if use_rerank or unique_papers else k
-    chunks = methods[search_type](query, limit)
+    chunks = methods[search_type](client, query, limit)
     if use_rerank:
         chunks = rerank(query, chunks, limit if unique_papers else k)
     if not unique_papers:

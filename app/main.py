@@ -7,13 +7,21 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from app.api import chat, context, search
+from app.config import settings
+from app.core import db, retrieval
 from app.core.startup import initialize
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await initialize()
-    yield
+    with retrieval.create_es_client() as es_client:
+        await initialize(es_client)
+        # Database setup must finish before opening application connections.
+        async with db.create_pool() as pool:
+            await pool.wait(timeout=settings.STARTUP_TIMEOUT_SECONDS)
+            app.state.db_pool = pool
+            app.state.es_client = es_client
+            yield
 
 
 app = FastAPI(title="PaperLens", lifespan=lifespan)

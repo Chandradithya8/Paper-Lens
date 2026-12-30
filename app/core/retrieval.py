@@ -102,16 +102,26 @@ def rerank(query, chunks, k):
     ]
 
 
-def search(query, search_type, k, *, use_rerank=False):
+def search(query, search_type, k, *, use_rerank=False, unique_papers=False):
     methods = {
         "lexical": lexical_search,
         "semantic": semantic_search,
         "hybrid": hybrid_search,
     }
-    # Rerank a wider shortlist so a chunk outside the first k can move up.
-    limit = max(k, settings.RERANK_CANDIDATES) if use_rerank else k
+    # Look beyond the first k passages when ranking or grouping by paper.
+    limit = max(k, settings.RERANK_CANDIDATES) if use_rerank or unique_papers else k
     chunks = methods[search_type](query, limit)
-    return rerank(query, chunks, k) if use_rerank else chunks
+    if use_rerank:
+        chunks = rerank(query, chunks, limit if unique_papers else k)
+    if not unique_papers:
+        return chunks
+
+    papers = {}
+    for chunk in chunks:
+        papers.setdefault(chunk["paper_id"], chunk)
+        if len(papers) == k:
+            break
+    return list(papers.values())
 
 
 def make_snippet(text, query):

@@ -7,10 +7,13 @@ class SearchRequest(BaseModel):
     query: str = Field(min_length=1)
 
 
-class SearchResult(BaseModel):
+class PaperResult(BaseModel):
     paper_id: str
     title: str
     url: str
-    page: int
     snippet: str
     score: float
+
+
+class SearchResult(PaperResult):
+    page: int

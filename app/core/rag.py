@@ -22,17 +22,18 @@ in plain language. Do not include URLs, page numbers, citations or a source list
 
 
 def sources_for(selection, chunks):
-    """Resolve model-selected passage numbers to unique paper pages."""
-    sources = []
+    """Group cited pages by paper URL, preserving first citation order."""
+    papers = {}
     for value in selection.split(","):
         value = value.strip()
         if not value.isdecimal() or not 1 <= int(value) <= len(chunks):
             raise ValueError("Invalid passage selection")
         chunk = chunks[int(value) - 1]
-        source = {key: chunk[key] for key in ("title", "url", "page")}
-        if source not in sources:
-            sources.append(source)
-    return sources
+        url = chunk["url"]
+        if url not in papers:
+            papers[url] = {"title": chunk["title"], "url": url, "pages": set()}
+        papers[url]["pages"].add(chunk["page"])
+    return [{**paper, "pages": sorted(paper["pages"])} for paper in papers.values()]
 
 
 def chat_events(question, history, *, search_type, k, rerank):

@@ -7,3 +7,4 @@ beautifulsoup4>=4.13,<5
 fastapi>=0.115,<1
 uvicorn>=0.34,<1
 langchain-groq>=1,<2
+gradio>=6.34,<7

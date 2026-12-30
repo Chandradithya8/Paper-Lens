@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 208" fill="none">
+  <defs>
+    <pattern id="shade" width="5" height="5" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#233553" opacity=".32"/>
+    </pattern>
+    <path id="star" d="M0-15Q2-2 13 0Q2 2 0 15Q-2 2-13 0Q-2-2 0-15Z"/>
+  </defs>
+  <ellipse cx="220" cy="190" rx="125" ry="7" fill="#293552" opacity=".09"/>
+  <circle cx="218" cy="105" r="94" fill="#ffe9af"/>
+  <path d="M90 154C14 155 98 85 213 57S435 22 338 94" stroke="#bd7950" stroke-dasharray="4 6" stroke-linecap="round"/>
+  <g stroke="#202f49" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M219 176Q165 135 99 143L111 64Q188 68 219 176Z" fill="#ff785d"/>
+    <path d="M219 176Q165 135 99 143L111 64Q188 68 219 176Z" fill="url(#shade)"/>
+    <path d="M220 175Q234 83 328 69L340 144Q283 137 220 175Z" fill="#67cebb"/>
+    <path d="M220 175Q234 83 328 69L340 144Q283 137 220 175Z" fill="url(#shade)"/>
+    <path d="M219 174Q137 122 149 31Q210 46 219 174Z" fill="#ffab83"/>
+    <path d="M220 174Q216 91 269 32L301 59Q252 84 220 174Z" fill="#789eff"/>
+    <path d="M97 113Q164 107 220 164Q271 109 342 113L364 174Q283 159 233 186H207Q149 158 76 174Z" fill="#243750"/>
+    <path d="M106 105Q165 107 220 164Q264 109 334 105L352 166Q282 156 220 181Q154 156 88 166Z" fill="#f3c884"/>
+    <path d="M111 103L93 158Q162 147 220 178Q277 147 347 158L329 103" fill="#fff2d8"/>
+    <path d="M220 176Q173 137 96 149L115 87Q181 86 220 155Q260 86 325 87L343 149Q269 137 220 176Z" fill="#fffdf6"/>
+    <path d="M220 155V176M126 102Q164 104 191 133M122 113Q151 114 167 126M119 124L140 127M312 103Q277 104 250 133M317 114Q290 114 266 131M320 125L301 128" stroke="#697891" stroke-width="2"/>
+    <path d="M283 150L291 181L300 173L312 177L302 147Z" fill="#ff6848"/>
+    <use href="#star" transform="translate(218 59) scale(1.65)" fill="#ffc343"/>
+    <use href="#star" transform="translate(81 70) scale(.92)" fill="#54c8b3"/>
+    <use href="#star" transform="translate(364 111) scale(1.12)" fill="#ff8164"/>
+    <use href="#star" transform="translate(321 30) scale(.6)" fill="#ffbf48"/>
+    <path d="M105 42L96 30M117 36L115 23M135 41L143 30M367 66L382 60M370 77L386 80M60 115V131M52 123H68"/>
+    <circle cx="58" cy="92" r="5" fill="#ffbd3d"/>
+    <circle cx="396" cy="133" r="5" fill="#719aff"/>
+    <circle cx="250" cy="18" r="4" fill="#ff7653"/>
+  </g>
+</svg>

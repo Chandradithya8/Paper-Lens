@@ -28,7 +28,7 @@ class ChatRequest(BaseModel):
 class Source(BaseModel):
     title: str
     url: str
-    page: int
+    pages: list[int]
 
 
 class ChatResponse(BaseModel):

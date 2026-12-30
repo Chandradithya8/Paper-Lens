@@ -1,15 +1,17 @@
 import json
+import logging
 from typing import Annotated
 
-import groq
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
+from app.api.responses import STREAM_RESPONSE, service_errors
 from app.core import rag
+from app.exceptions import INTERNAL_ERROR, UPSTREAM_ERRORS, upstream_error
 from app.models.chat import ChatOptions, ChatRequest, ChatResponse
 
-router = APIRouter(tags=["Chat"])
+router = APIRouter(tags=["Chat"], responses=service_errors("Chat service", "body.question: Field required"))
 
 
 def chat_events(es_client: httpx.Client, request: ChatRequest, options: ChatOptions):
@@ -17,19 +19,16 @@ def chat_events(es_client: httpx.Client, request: ChatRequest, options: ChatOpti
 
     history = [(message.role, message.content) for message in request.history]
     try:
-        yield from rag.chat_events(
+        for event in rag.chat_events(
             es_client, request.question, history,
             search_type=options.search_type, k=options.k, rerank=options.rerank
-        )
-    except (httpx.TimeoutException, groq.APITimeoutError) as exc:
-        raise HTTPException(504, "Chat service timed out") from exc
-    except groq.APIStatusError as exc:
-        detail = f"Groq rejected the chat request (HTTP {exc.status_code})."
-        if exc.status_code == 404:
-            detail += " Check GROQ_BASE_URL and GROQ_MODEL."
-        raise HTTPException(502, detail) from exc
-    except (httpx.HTTPError, groq.GroqError, OSError, ValueError, KeyError) as exc:
-        raise HTTPException(502, "Could not retrieve or generate an answer") from exc
+        ):
+            yield event
+            if event["type"] == "sources":
+                return
+    except UPSTREAM_ERRORS as exc:
+        raise upstream_error(exc, "Chat service") from exc
+    raise HTTPException(500, "Chat ended without a source list.")
 
 
 @router.post("/chat")
@@ -51,11 +50,13 @@ def chat(request: ChatRequest, options: Annotated[ChatOptions, Query()], http: R
             parts.append(event["text"])
         else:
             return ChatResponse(answer="".join(parts).strip(), sources=event["sources"])
-    raise HTTPException(502, "Chat ended without a source list")
 
 
-@router.post("/chat/stream", response_class=StreamingResponse,
-          responses={200: {"content": {"text/event-stream": {}}}})
+@router.post(
+    "/chat/stream",
+    response_class=StreamingResponse,
+    responses={200: STREAM_RESPONSE},
+)
 def stream_chat(request: ChatRequest, options: Annotated[ChatOptions, Query()], http: Request):
     """Stream an answer as server-sent events using the same inputs as `POST /chat`.
 
@@ -63,20 +64,29 @@ def stream_chat(request: ChatRequest, options: Annotated[ChatOptions, Query()], 
     `token` event to build the answer. A successful stream ends with a
     `sources` event containing the cited papers and their page numbers.
 
-    Invalid requests return HTTP 422. For valid requests, the server sends
-    HTTP 200 before retrieval begins. Handled retrieval or generation failures
-    end the stream with an `error` event containing `detail`, even if no
-    `token` event has been sent. Check for this event when consuming the stream.
+    Invalid requests return HTTP 400. Failures before the first event return
+    an HTTP error with a JSON `detail` message. Once the stream starts, the
+    HTTP status stays 200. A failure ends the stream with an `error` event
+    containing `status_code` and `detail`.
     """
+
+    events = chat_events(http.app.state.es_client, request, options)
+    # Resolve retrieval errors before sending the HTTP headers.
+    first = next(events)
 
     def stream():
         try:
-            for event in chat_events(http.app.state.es_client, request, options):
-                yield f"data: {json.dumps(event)}\n\n" # the first success yield makes sure that the retrieval and generation succeeded
+            yield f"data: {json.dumps(first)}\n\n"
+            for event in events:
+                yield f"data: {json.dumps(event)}\n\n"
+            return
         except HTTPException as exc:
-            # Once streaming starts the HTTP status can no longer change.
-            error = {"type": "error", "detail": exc.detail}
-            yield f"data: {json.dumps(error)}\n\n"
+            code, detail = exc.status_code, exc.detail
+        except Exception:
+            logging.getLogger(__name__).exception("Unexpected chat stream failure")
+            code, detail = 500, INTERNAL_ERROR
+        error = {"type": "error", "status_code": code, "detail": detail}
+        yield f"data: {json.dumps(error)}\n\n"
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

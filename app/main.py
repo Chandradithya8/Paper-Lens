@@ -4,12 +4,15 @@ from contextlib import AsyncExitStack, asynccontextmanager
 
 import psycopg
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api import chat, context, search
 from app.config import settings
 from app.core import db, retrieval
 from app.core.startup import initialize
+from app.exceptions import INTERNAL_ERROR
 
 
 @asynccontextmanager
@@ -38,6 +41,40 @@ app.include_router(search.router)
 app.include_router(chat.router)
 
 
-@app.exception_handler(psycopg.Error)
+def api_schema():
+    if app.openapi_schema:
+        return app.openapi_schema
+    # FastAPI automatically documents validation failures as 422, but we return 400.
+    schema = FastAPI.openapi(app)
+    for path in schema["paths"].values():
+        for operation in path.values():
+            operation["responses"].pop("422", None)
+    for name in ("HTTPValidationError", "ValidationError"):
+        schema["components"]["schemas"].pop(name, None)
+    return schema
+
+
+app.openapi = api_schema
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request, exc):
+    code = 400 if exc.status_code < 500 else 500
+    return JSONResponse(status_code=code, content={"detail": exc.detail}, headers=exc.headers)
+
+
+@app.exception_handler(psycopg.OperationalError)
 async def database_error(request, exc):
-    return JSONResponse(status_code=503, content={"detail": "Paper database unavailable"})
+    return JSONResponse(status_code=500, content={"detail": "Paper database unavailable"})
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    error = exc.errors()[0]
+    field = ".".join(map(str, error["loc"]))
+    return JSONResponse(status_code=400, content={"detail": f"{field}: {error['msg']}"})
+
+
+@app.exception_handler(Exception)
+async def internal_error(request, exc):
+    return JSONResponse(status_code=500, content={"detail": INTERNAL_ERROR})

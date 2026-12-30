@@ -1,13 +1,19 @@
-import httpx
 from fastapi import APIRouter, HTTPException, Request
 
+from app.api.responses import DATABASE_ERRORS, error, service_errors
 from app.core import context, db
+from app.exceptions import UPSTREAM_ERRORS, upstream_error
 from app.models.context import ContextRequest, Paper, PaperStatus
 
-router = APIRouter(tags=["Context"])
+router = APIRouter(tags=["Context"], responses=DATABASE_ERRORS)
 
 
-@router.post("/context", status_code=202)
+@router.post(
+    "/context",
+    status_code=202,
+    response_description="Ingestion requested or paper already submitted.",
+    responses=service_errors("Airflow", "Expected an arXiv abstract or PDF URL"),
+)
 async def add_paper(request: ContextRequest, http: Request) -> Paper:
     """Submit an arXiv abstract or PDF URL and return the current ingestion status.
 
@@ -15,23 +21,23 @@ async def add_paper(request: ContextRequest, http: Request) -> Paper:
     Submitting a paper that is processing or already indexed returns its existing
     record. A 202 response does not guarantee that indexing has finished.
 
-    An invalid URL returns 422. If Airflow cannot start the run, the API marks
-    the paper as failed and returns 502. Resubmit the same URL to retry.
+    An invalid URL returns 400. If Airflow cannot start the run, the API marks
+    the paper as failed and reports the ingestion error. Resubmit the same URL to retry.
     """
 
     try:
         paper_id, url = context.parse_url(request.url)
     except ValueError as exc:
-        raise HTTPException(422, "Expected an arXiv abstract or PDF URL") from exc
+        raise HTTPException(400, "Expected an arXiv abstract or PDF URL") from exc
 
     paper, should_trigger = await db.claim_paper(http.app.state.db_pool, paper_id, url)
     if should_trigger:
         try:
             await context.trigger_ingestion(paper_id, url)
-        except (httpx.HTTPError, ValueError, KeyError) as exc:
-            error = f"Airflow trigger failed: {exc}"
-            await db.fail_trigger(http.app.state.db_pool, paper_id, error)
-            raise HTTPException(502, "Could not start ingestion. Submit the paper again to retry.") from exc
+        except UPSTREAM_ERRORS as exc:
+            error = upstream_error(exc, "Airflow")
+            await db.fail_trigger(http.app.state.db_pool, paper_id, error.detail)
+            raise error from exc
     return Paper(**paper)
 
 
@@ -42,20 +48,23 @@ async def list_papers(http: Request) -> list[Paper]:
     Each record includes the arXiv ID, abstract URL, title and ingestion status.
     The title can be null until ingestion retrieves it.
     """
-    
+
     return await db.list_papers(http.app.state.db_pool)
 
 
-@router.get("/context/{paper_id:path}/status", responses={404: {"description": "Paper not found"}})
+@router.get(
+    "/context/{paper_id:path}/status",
+    responses={400: error("Invalid or unknown arXiv ID.", "Paper not found")},
+)
 async def get_paper_status(paper_id: str, http: Request) -> PaperStatus:
     """Return a paper's ingestion status and any recorded error.
 
     Use the arXiv ID returned by `POST /context`, including any version suffix.
     Legacy IDs such as `hep-th/9901001` are supported. The status is
-    `processing`, `succeeded` or `failed`. An unknown ID returns 404.
+    `processing`, `succeeded` or `failed`. An unknown ID returns 400.
     """
 
     paper = await db.get_paper_status(http.app.state.db_pool, paper_id)
     if paper is None:
-        raise HTTPException(404, "Paper not found")
+        raise HTTPException(400, "Paper not found")
     return PaperStatus(**paper)

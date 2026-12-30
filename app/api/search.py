@@ -1,16 +1,17 @@
 from typing import Annotated, Literal
 
-import httpx
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, Query, Request
 
+from app.api.responses import service_errors
 from app.config import settings
 from app.core import retrieval
+from app.exceptions import UPSTREAM_ERRORS, upstream_error
 from app.models.search import PaperResult, SearchRequest, SearchResult
 
 router = APIRouter(tags=["Search"])
 
 
-@router.post("/search")
+@router.post("/search", responses=service_errors("Search service", "query.search_type: Field required"))
 def search(
     request: SearchRequest,
     http: Request,
@@ -36,10 +37,8 @@ def search(
             http.app.state.es_client, request.query, search_type, k,
             use_rerank=rerank, unique_papers=unique_papers,
         )
-    except httpx.TimeoutException as exc:
-        raise HTTPException(504, "Search service timed out") from exc
-    except (httpx.HTTPError, OSError, ValueError) as exc:
-        raise HTTPException(502, "Could not retrieve results from the search service") from exc
+    except UPSTREAM_ERRORS as exc:
+        raise upstream_error(exc, "Search service") from exc
 
     result_type = PaperResult if unique_papers else SearchResult
     return [

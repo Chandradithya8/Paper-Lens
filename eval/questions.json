@@ -1,0 +1,24 @@
+[
+  {"paper_id": "1706.03762", "page": 3, "question": "How many layers are in the original Transformer's encoder, and what are the two sublayers in each?"},
+  {"paper_id": "1706.03762", "page": 4, "question": "Why does scaled dot-product attention divide the dot products by the square root of the key dimension?"},
+  {"paper_id": "1706.03762", "page": 5, "question": "In the original multi-head attention implementation, how many heads run in parallel and what is the value dimension per head?"},
+  {"paper_id": "1706.03762", "page": 6, "question": "What range of wavelengths do the Transformer authors use for sinusoidal positional encoding?"},
+  {"paper_id": "1706.03762", "page": 7, "question": "How long did the Transformer learning rate warmup last and how did the rate change afterwards?"},
+  {"paper_id": "1706.03762", "page": 8, "question": "What label smoothing value did the Transformer use and how did it affect perplexity and BLEU?"},
+  {"paper_id": "1706.03762", "page": 10, "question": "What WSJ section was used to report the Transformer's English constituency parsing results in Table 4?"},
+
+  {"paper_id": "1603.02754", "page": 3, "question": "Why does XGBoost grow a tree greedily from a single leaf instead of enumerating tree structures?"},
+  {"paper_id": "1603.02754", "page": 4, "question": "In XGBoost Figure 4, which way does an example go when its split feature is missing?"},
+  {"paper_id": "1603.02754", "page": 5, "question": "How much faster was XGBoost's sparsity-aware algorithm than the naive version on Allstate-10K?"},
+  {"paper_id": "1603.02754", "page": 7, "question": "What compression ratio did XGBoost achieve on the datasets tested with block compression?"},
+  {"paper_id": "1603.02754", "page": 7, "question": "How does XGBoost use pre-fetcher threads to read sharded data from multiple disks?"},
+  {"paper_id": "1603.02754", "page": 8, "question": "How many features does the Criteo dataset have in XGBoost's Table 2, and what is its prediction task?"},
+  {"paper_id": "1603.02754", "page": 10, "question": "In Figure 13 of the XGBoost paper, what happens to iteration time as machines are added on the full Criteo dataset?"},
+
+  {"paper_id": "2305.10435", "page": 6, "question": "Which technique does the GPT Road Map figure associate with ELIZA for generating replies?"},
+  {"paper_id": "2305.10435", "page": 8, "question": "In the GPT review's model comparison table, what dataset and parameter count are listed for GPT-3?"},
+  {"paper_id": "2305.10435", "page": 15, "question": "How can teachers use students' assessment results to personalize exercises with GPT?"},
+  {"paper_id": "2305.10435", "page": 20, "question": "How could GPT-assisted inventory management reduce carrying costs and lost sales from stockouts?"},
+  {"paper_id": "2305.10435", "page": 23, "question": "What parts of a game can GPT generate according to the review's discussion of realistic gaming interactions?"},
+  {"paper_id": "2305.10435", "page": 29, "question": "Which application areas does the GPT review's project summary table assign to DeepScribe and Jukebox?"}
+]

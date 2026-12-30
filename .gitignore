@@ -4,3 +4,4 @@ __pycache__/
 es-ca.crt
 .DS_Store
 *.md
+!eval/results.md

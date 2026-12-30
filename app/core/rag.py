@@ -39,6 +39,11 @@ def sources_for(selection, chunks):
 def chat_events(es_client, question, history, *, search_type, k, rerank):
     history = history[-settings.CHAT_HISTORY_MESSAGES:]
     chunks = retrieval.search(es_client, question, search_type, k, use_rerank=rerank)
+    yield from answer_events(question, history, chunks)
+
+
+def answer_events(question, history, chunks):
+    """Generate a cited answer from the supplied ranked passages."""
     if not chunks:
         yield {"type": "token", "text": NO_ANSWER}
         yield {"type": "sources", "sources": []}

@@ -12,7 +12,7 @@ from app.api import chat, context, search
 from app.config import settings
 from app.core import cache, db, retrieval
 from app.core.startup import initialize
-from app.exceptions import INTERNAL_ERROR
+from app.exceptions import INTERNAL_ERROR, UPSTREAM_STATUS_ERRORS, log_failure
 
 
 @asynccontextmanager
@@ -61,11 +61,14 @@ app.openapi = api_schema
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request, exc):
     code = 400 if exc.status_code < 500 else 500
+    if code == 500 or isinstance(exc.__cause__, UPSTREAM_STATUS_ERRORS):
+        log_failure(request, exc, code, exc.detail)
     return JSONResponse(status_code=code, content={"detail": exc.detail}, headers=exc.headers)
 
 
 @app.exception_handler(psycopg.OperationalError)
 async def database_error(request, exc):
+    log_failure(request, exc, 500, "Paper database unavailable")
     return JSONResponse(status_code=500, content={"detail": "Paper database unavailable"})
 
 
@@ -78,4 +81,5 @@ async def validation_error(request, exc):
 
 @app.exception_handler(Exception)
 async def internal_error(request, exc):
+    log_failure(request, exc, 500, INTERNAL_ERROR)
     return JSONResponse(status_code=500, content={"detail": INTERNAL_ERROR})

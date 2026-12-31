@@ -1,5 +1,4 @@
 import json
-import logging
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -7,7 +6,7 @@ from fastapi.responses import StreamingResponse
 
 from app.api.responses import STREAM_RESPONSE, service_errors
 from app.core import rag
-from app.exceptions import INTERNAL_ERROR, UPSTREAM_ERRORS, upstream_error
+from app.exceptions import INTERNAL_ERROR, UPSTREAM_ERRORS, log_failure, upstream_error
 from app.models.chat import ChatOptions, ChatRequest, ChatResponse
 
 router = APIRouter(tags=["Chat"], responses=service_errors("Chat service", "body.question: Field required"))
@@ -81,9 +80,10 @@ def stream_chat(request: ChatRequest, options: Annotated[ChatOptions, Query()], 
             return
         except HTTPException as exc:
             code, detail = exc.status_code, exc.detail
-        except Exception:
-            logging.getLogger(__name__).exception("Unexpected chat stream failure")
+            log_failure(http, exc, code, detail, streaming=True)
+        except Exception as exc:
             code, detail = 500, INTERNAL_ERROR
+            log_failure(http, exc, code, detail, streaming=True)
         error = {"type": "error", "status_code": code, "detail": detail}
         yield f"data: {json.dumps(error)}\n\n"
 

@@ -35,7 +35,7 @@ def search(
     try:
         chunks = retrieval.search(
             http.app.state.es_client, request.query, search_type, k,
-            use_rerank=rerank, unique_papers=unique_papers,
+            use_rerank=rerank, unique_papers=unique_papers, redis=http.app.state.redis,
         )
     except UPSTREAM_ERRORS as exc:
         raise upstream_error(exc, "Search service") from exc

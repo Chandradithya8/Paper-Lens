@@ -2,7 +2,6 @@ import json
 import logging
 from typing import Annotated
 
-import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
@@ -14,13 +13,13 @@ from app.models.chat import ChatOptions, ChatRequest, ChatResponse
 router = APIRouter(tags=["Chat"], responses=service_errors("Chat service", "body.question: Field required"))
 
 
-def chat_events(es_client: httpx.Client, request: ChatRequest, options: ChatOptions):
+def chat_events(http: Request, request: ChatRequest, options: ChatOptions):
     """Yield chat events and translate retrieval and generation failures into HTTP errors."""
 
     history = [(message.role, message.content) for message in request.history]
     try:
         for event in rag.chat_events(
-            es_client, request.question, history,
+            http.app.state.es_client, request.question, history, redis=http.app.state.redis,
             search_type=options.search_type, k=options.k, rerank=options.rerank
         ):
             yield event
@@ -45,7 +44,7 @@ def chat(request: ChatRequest, options: Annotated[ChatOptions, Query()], http: R
     """
 
     parts = []
-    for event in chat_events(http.app.state.es_client, request, options):
+    for event in chat_events(http, request, options):
         if event["type"] == "token":
             parts.append(event["text"])
         else:
@@ -70,7 +69,7 @@ def stream_chat(request: ChatRequest, options: Annotated[ChatOptions, Query()], 
     containing `status_code` and `detail`.
     """
 
-    events = chat_events(http.app.state.es_client, request, options)
+    events = chat_events(http, request, options)
     # Resolve retrieval errors before sending the HTTP headers.
     first = next(events)
 

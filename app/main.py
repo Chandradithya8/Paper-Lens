@@ -10,7 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.api import chat, context, search
 from app.config import settings
-from app.core import db, retrieval
+from app.core import cache, db, retrieval
 from app.core.startup import initialize
 from app.exceptions import INTERNAL_ERROR
 
@@ -29,6 +29,7 @@ async def lifespan(app: FastAPI):
         )
         await pool.wait(timeout=settings.STARTUP_TIMEOUT_SECONDS)
 
+        app.state.redis = stack.enter_context(cache.create_client())
         app.state.db_pool = pool
         app.state.es_client = es_client
 

@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from pydantic import PositiveInt, SecretStr, field_validator
+from pydantic import PositiveFloat, PositiveInt, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ENV_FILE = Path(os.getenv("PAPERLENS_ENV", Path(__file__).resolve().parents[1] / ".env"))
@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     DB_POOL_MIN_SIZE: PositiveInt = 1
     DB_POOL_MAX_SIZE: PositiveInt = 5
     DB_POOL_TIMEOUT: PositiveInt = 10
+
+    CACHE_ENABLED: bool = True
+    CACHE_TTL_SECONDS: PositiveInt = 300
+    REDIS_HOST: str = "redis-master.services-core.svc.cluster.local"
+    REDIS_PORT: PositiveInt = 6379
+    REDIS_PASSWORD: SecretStr | None = None
+    REDIS_TIMEOUT_SECONDS: PositiveFloat = 0.5
 
     AIRFLOW_DAG_ID: str = "ingest_paper"
     AIRFLOW_URL: str = "http://airflow-api-server.services-core.svc.cluster.local:8080"

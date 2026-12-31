@@ -5,6 +5,7 @@ import ssl
 import httpx
 
 from app.config import ENV_FILE, settings
+from app.core import cache
 
 
 def jina_request(url, payload):
@@ -17,7 +18,12 @@ def jina_request(url, payload):
     return response.raise_for_status().json()
 
 
-def embed_query(query):
+def embed_query(query, redis=None):
+    name = cache.embedding_key(query)
+    cached = cache.read(redis, name)
+    if cached is not None:
+        return cached
+
     data = jina_request(settings.JINA_EMBEDDINGS_URL, {
         "model": settings.JINA_EMBEDDING_MODEL,
         "task": "retrieval.query",
@@ -27,6 +33,7 @@ def embed_query(query):
     vector = data["data"][0]["embedding"]
     if len(vector) != settings.EMBEDDING_DIMS:
         raise ValueError("Query dimensions do not match the index")
+    cache.write(redis, name, vector)
     return vector
 
 
@@ -63,10 +70,10 @@ def lexical_search(client, query, k):
     return elastic_search(client, k, query={"match": {"text": query}})
 
 
-def semantic_search(client, query, k):
+def semantic_search(client, query, k, redis=None):
     return elastic_search(client, k, knn={
         "field": "embedding",
-        "query_vector": embed_query(query),
+        "query_vector": embed_query(query, redis),
         "k": k,
         "num_candidates": max(k, settings.KNN_CANDIDATES),
     })
@@ -84,11 +91,11 @@ def reciprocal_rank_fusion(lexical, semantic, k):
     return sorted(merged.values(), key=lambda chunk: chunk["score"], reverse=True)[:k]
 
 
-def hybrid_search(client, query, k):
+def hybrid_search(client, query, k, redis=None):
     # Retrieve beyond the requested top k so lower-ranked matches can move up.
     window = max(k, settings.RRF_WINDOW)
     lexical = lexical_search(client, query, window)
-    semantic = semantic_search(client, query, window)
+    semantic = semantic_search(client, query, window, redis)
     return reciprocal_rank_fusion(lexical, semantic, k)
 
 
@@ -108,26 +115,32 @@ def rerank(query, chunks, k):
     ]
 
 
-def search(client: httpx.Client, query, search_type, k, *, use_rerank=False, unique_papers=False):
-    methods = {
-        "lexical": lexical_search,
-        "semantic": semantic_search,
-        "hybrid": hybrid_search,
-    }
+def search(client: httpx.Client, query, search_type, k, *, use_rerank=False, unique_papers=False, redis=None):
+    name = cache.retrieval_key(query, search_type, k, use_rerank, unique_papers)
+    cached = cache.read(redis, name)
+    if cached is not None:
+        return cached
+
     # Look beyond the first k passages when ranking or grouping by paper.
     limit = max(k, settings.RERANK_CANDIDATES) if use_rerank or unique_papers else k
-    chunks = methods[search_type](client, query, limit)
+    if search_type == "lexical":
+        chunks = lexical_search(client, query, limit)
+    elif search_type == "semantic":
+        chunks = semantic_search(client, query, limit, redis)
+    else:
+        chunks = hybrid_search(client, query, limit, redis)
     if use_rerank:
         chunks = rerank(query, chunks, limit if unique_papers else k)
-    if not unique_papers:
-        return chunks
+    if unique_papers:
+        papers = {}
+        for chunk in chunks:
+            papers.setdefault(chunk["paper_id"], chunk)
+            if len(papers) == k:
+                break
+        chunks = list(papers.values())
 
-    papers = {}
-    for chunk in chunks:
-        papers.setdefault(chunk["paper_id"], chunk)
-        if len(papers) == k:
-            break
-    return list(papers.values())
+    cache.write(redis, name, chunks)
+    return chunks
 
 
 def make_snippet(text, query):

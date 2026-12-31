@@ -4,7 +4,7 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_groq import ChatGroq
 
-from app.core import cache, retrieval
+from app.core import cache, retrieval, tracing
 from app.config import settings
 
 NO_ANSWER = "I couldn't find the answer in the indexed papers."
@@ -36,7 +36,7 @@ def sources_for(selection, chunks):
     return [{**paper, "pages": sorted(paper["pages"])} for paper in papers.values()]
 
 
-def chat_events(es_client, question, history, *, search_type, k, rerank, redis=None):
+def chat_events(es_client, question, history, *, search_type, k, rerank, redis=None, trace=None):
     history = history[-settings.CHAT_HISTORY_MESSAGES:]
     name = cache.key(
         "chat", retrieval=cache.retrieval_key(question, search_type, k, rerank),
@@ -44,21 +44,23 @@ def chat_events(es_client, question, history, *, search_type, k, rerank, redis=N
         prompt=PROMPT.pretty_repr(),
     )
     cached = cache.read(redis, name)
+    if trace is not None:
+        trace.update(metadata={"response_cache_hit": cached is not None})
     if cached is not None:
         yield from cached
         return
 
-    chunks = retrieval.search(es_client, question, search_type, k, use_rerank=rerank, redis=redis)
+    chunks = retrieval.search(es_client, question, search_type, k, use_rerank=rerank, redis=redis, trace=trace)
     # Both chat endpoints consume the same events. Only cache a completed answer.
     events = []
-    for event in answer_events(question, history, chunks):
+    for event in answer_events(question, history, chunks, trace=trace):
         events.append(event)
         if event["type"] == "sources":
             cache.write(redis, name, events)
         yield event
 
 
-def answer_events(question, history, chunks):
+def answer_events(question, history, chunks, *, trace=None):
     """Generate a cited answer from the supplied ranked passages."""
     if not chunks:
         yield {"type": "token", "text": NO_ANSWER}
@@ -76,7 +78,10 @@ def answer_events(question, history, chunks):
     passages = "\n\n".join(
         f"[{i}] {chunk['title']}\n{chunk['text']}" for i, chunk in enumerate(chunks, 1)
     )
-    tokens = chain.stream({"question": question, "history": history, "passages": passages})
+    tokens = chain.stream(
+        {"question": question, "history": history, "passages": passages},
+        config=tracing.chain_config(trace),
+    )
 
     # The first line can span several tokens. Keep it out of the visible answer.
     header = ""
@@ -86,6 +91,9 @@ def answer_events(question, history, chunks):
             break
     selection, _, answer = header.partition("\n") # eg: "1,3\nThe answer is..." -> ("1,3", "\n", "The answer is...")
     if selection.strip().upper() == "NONE":
+        # Groq sends usage in the final stream chunk.
+        for _ in tokens:
+            pass
         yield {"type": "token", "text": NO_ANSWER}
         yield {"type": "sources", "sources": []}
         return

@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
 from app.api.responses import STREAM_RESPONSE, service_errors
-from app.core import rag
+from app.core import rag, tracing
 from app.exceptions import INTERNAL_ERROR, UPSTREAM_ERRORS, log_failure, upstream_error
 from app.models.chat import ChatOptions, ChatRequest, ChatResponse
 
@@ -17,16 +17,24 @@ def chat_events(http: Request, request: ChatRequest, options: ChatOptions):
 
     history = [(message.role, message.content) for message in request.history]
     try:
-        for event in rag.chat_events(
-            http.app.state.es_client, request.question, history, redis=http.app.state.redis,
-            search_type=options.search_type, k=options.k, rerank=options.rerank
-        ):
-            yield event
-            if event["type"] == "sources":
-                return
+        state = http.app.state
+        with tracing.chat_trace(state.langfuse, http.url.path, request.question, options.model_dump()) as trace:
+            parts = []
+            for event in rag.chat_events(
+                state.es_client, request.question, history, redis=state.redis, trace=trace,
+                search_type=options.search_type, k=options.k, rerank=options.rerank
+            ):
+                if event["type"] == "sources":
+                    if trace is not None:
+                        trace.update(output={"answer": "".join(parts), "sources": event["sources"]})
+                    break
+                parts.append(event["text"])
+                yield event
+            else:
+                raise HTTPException(500, "Chat ended without a source list.")
+        yield event
     except UPSTREAM_ERRORS as exc:
         raise upstream_error(exc, "Chat service") from exc
-    raise HTTPException(500, "Chat ended without a source list.")
 
 
 @router.post("/chat")

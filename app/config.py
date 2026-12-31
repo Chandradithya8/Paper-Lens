@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     REDIS_PASSWORD: SecretStr | None = None
     REDIS_TIMEOUT_SECONDS: PositiveFloat = 0.5
 
+    LANGFUSE_BASE_URL: str = "https://cloud.langfuse.com"
+    LANGFUSE_PUBLIC_KEY: SecretStr | None = None
+    LANGFUSE_SECRET_KEY: SecretStr | None = None
+
     AIRFLOW_DAG_ID: str = "ingest_paper"
     AIRFLOW_URL: str = "http://airflow-api-server.services-core.svc.cluster.local:8080"
     AIRFLOW_USERNAME: str = "admin"

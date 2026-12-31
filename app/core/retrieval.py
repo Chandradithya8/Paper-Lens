@@ -5,7 +5,7 @@ import ssl
 import httpx
 
 from app.config import ENV_FILE, settings
-from app.core import cache
+from app.core import cache, tracing
 
 
 def jina_request(url, payload):
@@ -115,22 +115,31 @@ def rerank(query, chunks, k):
     ]
 
 
-def search(client: httpx.Client, query, search_type, k, *, use_rerank=False, unique_papers=False, redis=None):
+def search(client: httpx.Client, query, search_type, k, *, use_rerank=False,
+           unique_papers=False, redis=None, trace=None):
     name = cache.retrieval_key(query, search_type, k, use_rerank, unique_papers)
-    cached = cache.read(redis, name)
-    if cached is not None:
-        return cached
-
     # Look beyond the first k passages when ranking or grouping by paper.
     limit = max(k, settings.RERANK_CANDIDATES) if use_rerank or unique_papers else k
-    if search_type == "lexical":
-        chunks = lexical_search(client, query, limit)
-    elif search_type == "semantic":
-        chunks = semantic_search(client, query, limit, redis)
-    else:
-        chunks = hybrid_search(client, query, limit, redis)
-    if use_rerank:
-        chunks = rerank(query, chunks, limit if unique_papers else k)
+    with tracing.step(trace, "retrieval") as span:
+        cached = cache.read(redis, name)
+        if cached is not None:
+            if span is not None:
+                span.update(metadata={"cache_hit": True}, output={"count": len(cached)})
+            return cached
+        if search_type == "lexical":
+            chunks = lexical_search(client, query, limit)
+        elif search_type == "semantic":
+            chunks = semantic_search(client, query, limit, redis)
+        else:
+            chunks = hybrid_search(client, query, limit, redis)
+        if span is not None:
+            span.update(metadata={"cache_hit": False}, output={"count": len(chunks)})
+
+    if use_rerank and chunks:
+        with tracing.step(trace, "reranking") as span:
+            chunks = rerank(query, chunks, limit if unique_papers else k)
+            if span is not None:
+                span.update(metadata={"model": settings.JINA_RERANK_MODEL}, output={"count": len(chunks)})
     if unique_papers:
         papers = {}
         for chunk in chunks:

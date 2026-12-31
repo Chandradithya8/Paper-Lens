@@ -4,7 +4,7 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_groq import ChatGroq
 
-from app.core import retrieval
+from app.core import cache, retrieval
 from app.config import settings
 
 NO_ANSWER = "I couldn't find the answer in the indexed papers."
@@ -36,10 +36,26 @@ def sources_for(selection, chunks):
     return [{**paper, "pages": sorted(paper["pages"])} for paper in papers.values()]
 
 
-def chat_events(es_client, question, history, *, search_type, k, rerank):
+def chat_events(es_client, question, history, *, search_type, k, rerank, redis=None):
     history = history[-settings.CHAT_HISTORY_MESSAGES:]
-    chunks = retrieval.search(es_client, question, search_type, k, use_rerank=rerank)
-    yield from answer_events(question, history, chunks)
+    name = cache.key(
+        "chat", retrieval=cache.retrieval_key(question, search_type, k, rerank),
+        history=history, model=settings.GROQ_MODEL, url=settings.GROQ_BASE_URL,
+        prompt=PROMPT.pretty_repr(),
+    )
+    cached = cache.read(redis, name)
+    if cached is not None:
+        yield from cached
+        return
+
+    chunks = retrieval.search(es_client, question, search_type, k, use_rerank=rerank, redis=redis)
+    # Both chat endpoints consume the same events. Only cache a completed answer.
+    events = []
+    for event in answer_events(question, history, chunks):
+        events.append(event)
+        if event["type"] == "sources":
+            cache.write(redis, name, events)
+        yield event
 
 
 def answer_events(question, history, chunks):

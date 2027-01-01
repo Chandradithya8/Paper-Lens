@@ -23,7 +23,7 @@ Both chat modes support **full and streaming responses** and use recent history 
 
 [![PaperLens architecture showing the Airflow ingestion pipeline, FastAPI and Gradio, storage, retrieval, answer generation and tracing](docs/architecture.svg)](docs/architecture.svg)
 
-Gradio, FastAPI, Airflow, PostgreSQL, Elasticsearch and Redis run in the `services-core` namespace. The cluster calls arXiv, Jina, Groq and optionally Langfuse Cloud over HTTPS.
+Gradio, FastAPI, Airflow, PostgreSQL, Elasticsearch and Redis run on Kubernetes. The cluster calls arXiv, Jina, Groq and optionally Langfuse Cloud over HTTPS.
 
 ## Technology stack
 
@@ -101,12 +101,7 @@ The client supplies chat history as `user` and `assistant` messages. The default
 
 Read each SSE `data:` payload as JSON. For each `token` event, append its `text` field to the answer. A `sources` event marks completion. Validation failures and upstream rate limits return HTTP 400. Other handled service failures return HTTP 500. Once streaming begins, HTTP stays 200 and a terminal `error` event carries `status_code` and `detail`.
 
-<details>
-<summary>See all eight operations in Swagger UI</summary>
-
 [![PaperLens Swagger UI showing Context, Search, Chat and Agentic chat operations](docs/screenshots/swagger.png)](docs/screenshots/swagger.png)
-
-</details>
 
 ## Project structure
 
@@ -164,6 +159,14 @@ Redis stores exact matches for query embeddings, ranked results and completed re
 
 Optional Langfuse Cloud traces cover search, context and chat. The retrieval observation records cache hits. Chat traces record response cache hits, and agentic traces include attempt count and evidence sufficiency. A cached answer skips generation.
 
+This `/chat/agent/stream` request took 3.41 seconds. The trace tree shows how PaperLens retrieved and reranked passages, graded the evidence and generated the answer. The log shows the duration of each step.
+
+![Langfuse request list, trace tree and timing log for a streaming agentic chat request](./docs/screenshots/langfuse-trace.png)
+
+[Open the full-resolution Langfuse screenshot](./docs/screenshots/langfuse-trace.png)
+
+### Chat demo
+
 <p align="center">
   <img src="docs/screenshots/chat-demo.gif" width="800" alt="Typing a question, changing retrieval to Semantic with three results, enabling Agentic mode and sending the message to receive a cited answer">
 </p>
@@ -174,15 +177,21 @@ Optional Langfuse Cloud traces cover search, context and chat. The retrieval obs
 
 Follow the [Kubernetes deployment guide](docs/kubernetes.md) to deploy PaperLens on Minikube or another Kubernetes cluster. The guide covers dependency installation, Airflow configuration, credentials, TLS certificates, the API and UI Helm charts, and a first-paper ingestion check.
 
+You can choose any namespace. If it differs from the deployment guide’s example, update the service hostnames and `ES_TLS_NAME` in the [API chart values](deploy/helm/paperlens-api/values.yaml). Use the same Elasticsearch hostname and TLS name in the Airflow connection and [DAG variables](dags/paper_ingestion/variables.json).
+
+[![K9s showing all 11 pods running in an example PaperLens deployment, including the API, UI and supporting services](docs/screenshots/kubernetes.png)](docs/screenshots/kubernetes.png)
+
 ## Local development
 
-Use Python 3.12 and [uv](https://docs.astral.sh/uv/). To run the API and UI locally against the services in your Kubernetes cluster, stop any port-forwards occupying ports 8000 or 7860. Verify your current Kubernetes context and run each dependency port-forward in a separate terminal.
+Use Python 3.12 and [uv](https://docs.astral.sh/uv/). To run the API and UI locally against the services in your Kubernetes cluster, stop any port-forwards occupying ports 8000 or 7860. Verify your current Kubernetes context and run each dependency port-forward in a separate terminal. Set `NAMESPACE` in each terminal to the namespace where the dependencies are running.
 
 ```bash
-kubectl -n services-core port-forward svc/my-postgresql 30032:5432
-kubectl -n services-core port-forward svc/my-redis-master 30079:6379
-kubectl -n services-core port-forward svc/elasticsearch-es-http 30092:9200
-kubectl -n services-core port-forward svc/my-airflow-api-server 30080:8080
+export NAMESPACE="your-namespace"
+
+kubectl -n "$NAMESPACE" port-forward svc/my-postgresql 30032:5432
+kubectl -n "$NAMESPACE" port-forward svc/my-redis-master 30079:6379
+kubectl -n "$NAMESPACE" port-forward svc/elasticsearch-es-http 30092:9200
+kubectl -n "$NAMESPACE" port-forward svc/my-airflow-api-server 30080:8080
 ```
 
 Install the dependencies and create your local settings file.
@@ -192,7 +201,7 @@ uv sync --locked
 cp -n .env.example .env
 ```
 
-Fill in the credential fields in `.env`. Use local addresses for the forwarded services and an absolute path to your CA certificate. Replace the example path with your own.
+Fill in the credential fields in `.env`. Use local addresses for the forwarded services and an absolute path to your CA certificate. Replace `<namespace>` in `ES_TLS_NAME` with the namespace where Elasticsearch runs.
 
 ```dotenv
 PGHOST=127.0.0.1
@@ -201,7 +210,7 @@ REDIS_HOST=127.0.0.1
 REDIS_PORT=30079
 AIRFLOW_URL=http://127.0.0.1:30080
 ES_URL=https://127.0.0.1:30092
-ES_TLS_NAME=elasticsearch-es-http.services-core.svc
+ES_TLS_NAME=elasticsearch-es-http.<namespace>.svc
 ES_CA_CERT=/absolute/path/to/es-ca.crt
 API_BASE_URL=http://127.0.0.1:8000
 UI_HOST=127.0.0.1
@@ -329,7 +338,7 @@ The API and UI install separate dependency groups. The Airflow build exports the
 
 | Symptom | First check |
 |---|---|
-| API pod restarts during startup | Run `kubectl -n services-core logs deployment/paperlens-api`. Check PostgreSQL database creation privileges, the Elasticsearch index mapping and Airflow health. |
+| API pod restarts during startup | Set `NAMESPACE` to the API namespace and run `kubectl -n "$NAMESPACE" logs deployment/paperlens-api`. Check PostgreSQL database creation privileges, the Elasticsearch index mapping and Airflow health. |
 | Elasticsearch TLS error | Confirm the CA file is readable and that `ES_TLS_NAME` still matches the Kubernetes service, even over a local port-forward. |
 | A paper stays in processing | Check the Airflow DAG run, GitSync repository, connections, variables and scheduler CA mount. Resubmit a failed paper after fixing the cause. |
 | PDF ingestion reports no text | The pipeline uses text extraction. Image-only PDFs need OCR before they can be indexed. |

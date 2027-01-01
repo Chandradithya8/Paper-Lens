@@ -1,24 +1,717 @@
 [
-  {"paper_id": "1706.03762", "page": 3, "question": "How many layers are in the original Transformer's encoder, and what are the two sublayers in each?"},
-  {"paper_id": "1706.03762", "page": 4, "question": "Why does scaled dot-product attention divide the dot products by the square root of the key dimension?"},
-  {"paper_id": "1706.03762", "page": 5, "question": "In the original multi-head attention implementation, how many heads run in parallel and what is the value dimension per head?"},
-  {"paper_id": "1706.03762", "page": 6, "question": "What range of wavelengths do the Transformer authors use for sinusoidal positional encoding?"},
-  {"paper_id": "1706.03762", "page": 7, "question": "How long did the Transformer learning rate warmup last and how did the rate change afterwards?"},
-  {"paper_id": "1706.03762", "page": 8, "question": "What label smoothing value did the Transformer use and how did it affect perplexity and BLEU?"},
-  {"paper_id": "1706.03762", "page": 10, "question": "What WSJ section was used to report the Transformer's English constituency parsing results in Table 4?"},
-
-  {"paper_id": "1603.02754", "page": 3, "question": "Why does XGBoost grow a tree greedily from a single leaf instead of enumerating tree structures?"},
-  {"paper_id": "1603.02754", "page": 4, "question": "In XGBoost Figure 4, which way does an example go when its split feature is missing?"},
-  {"paper_id": "1603.02754", "page": 5, "question": "How much faster was XGBoost's sparsity-aware algorithm than the naive version on Allstate-10K?"},
-  {"paper_id": "1603.02754", "page": 7, "question": "What compression ratio did XGBoost achieve on the datasets tested with block compression?"},
-  {"paper_id": "1603.02754", "page": 7, "question": "How does XGBoost use pre-fetcher threads to read sharded data from multiple disks?"},
-  {"paper_id": "1603.02754", "page": 8, "question": "How many features does the Criteo dataset have in XGBoost's Table 2, and what is its prediction task?"},
-  {"paper_id": "1603.02754", "page": 10, "question": "In Figure 13 of the XGBoost paper, what happens to iteration time as machines are added on the full Criteo dataset?"},
-
-  {"paper_id": "2305.10435", "page": 6, "question": "Which technique does the GPT Road Map figure associate with ELIZA for generating replies?"},
-  {"paper_id": "2305.10435", "page": 8, "question": "In the GPT review's model comparison table, what dataset and parameter count are listed for GPT-3?"},
-  {"paper_id": "2305.10435", "page": 15, "question": "How can teachers use students' assessment results to personalize exercises with GPT?"},
-  {"paper_id": "2305.10435", "page": 20, "question": "How could GPT-assisted inventory management reduce carrying costs and lost sales from stockouts?"},
-  {"paper_id": "2305.10435", "page": 23, "question": "What parts of a game can GPT generate according to the review's discussion of realistic gaming interactions?"},
-  {"paper_id": "2305.10435", "page": 29, "question": "Which application areas does the GPT review's project summary table assign to DeepScribe and Jukebox?"}
+  {
+    "category": "factual",
+    "question": "How many layers are in the original Transformer's encoder, and what are the two sublayers in each?",
+    "answerable": true,
+    "reference_answer": "Six layers, each with multi-head self-attention and a position-wise fully connected feed-forward network.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 3
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "conceptual",
+    "question": "Why does scaled dot-product attention divide the dot products by the square root of the key dimension?",
+    "answerable": true,
+    "reference_answer": "Large dot products push softmax into regions with tiny gradients. Dividing by the square root of the key dimension controls the scale.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 4
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "In the original multi-head attention implementation, how many heads run in parallel and what is the value dimension per head?",
+    "answerable": true,
+    "reference_answer": "Eight heads, each with a value dimension of 64.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 5
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "What range of wavelengths do the Transformer authors use for sinusoidal positional encoding?",
+    "answerable": true,
+    "reference_answer": "From 2π to 10000 times 2π in a geometric progression.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 6
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "How long did the Transformer learning rate warmup last and how did the rate change afterwards?",
+    "answerable": true,
+    "reference_answer": "4000 steps of linear warmup, followed by decay proportional to the inverse square root of the step number.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 7
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "What label smoothing value did the Transformer use and how did it affect perplexity and BLEU?",
+    "answerable": true,
+    "reference_answer": "Label smoothing of 0.1 worsened perplexity but improved accuracy and BLEU.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 8
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "What WSJ section was used to report the Transformer's English constituency parsing results in Table 4?",
+    "answerable": true,
+    "reference_answer": "Section 23 of the Wall Street Journal.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 10
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "conceptual",
+    "question": "Why does XGBoost grow a tree greedily from a single leaf instead of enumerating tree structures?",
+    "answerable": true,
+    "reference_answer": "Exhaustively enumerating tree structures is impractical. The greedy approach incrementally adds the best available splits.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 3
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "In XGBoost Figure 4, which way does an example go when its split feature is missing?",
+    "answerable": true,
+    "reference_answer": "The example follows the default direction assigned to that split.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 4
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "How much faster was XGBoost's sparsity-aware algorithm than the naive version on Allstate-10K?",
+    "answerable": true,
+    "reference_answer": "Roughly 50 times faster.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 5
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "What compression ratio did XGBoost achieve on the datasets tested with block compression?",
+    "answerable": true,
+    "reference_answer": "About 26% to 29%.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 7
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "conceptual",
+    "question": "How does XGBoost use pre-fetcher threads to read sharded data from multiple disks?",
+    "answerable": true,
+    "reference_answer": "Each disk has a thread that prefetches blocks into memory so training can consume buffered data while disk reads continue.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 7
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "How many features does the Criteo dataset have in XGBoost's Table 2, and what is its prediction task?",
+    "answerable": true,
+    "reference_answer": "67 features, with click-through rate prediction as the task.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 8
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "In Figure 13 of the XGBoost paper, what happens to iteration time as machines are added on the full Criteo dataset?",
+    "answerable": true,
+    "reference_answer": "Iteration time falls as machines are added. More file cache contributes to a slightly superlinear speedup.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 10
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "Which technique does the GPT Road Map figure associate with ELIZA for generating replies?",
+    "answerable": true,
+    "reference_answer": "Pattern matching and replacement.",
+    "expected_sources": [
+      {
+        "paper_id": "2305.10435",
+        "page": 6
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "In the GPT review's model comparison table, what dataset and parameter count are listed for GPT-3?",
+    "answerable": true,
+    "reference_answer": "Common Crawl and 175 billion parameters.",
+    "expected_sources": [
+      {
+        "paper_id": "2305.10435",
+        "page": 8
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "conceptual",
+    "question": "How can teachers use students' assessment results to personalize exercises with GPT?",
+    "answerable": true,
+    "reference_answer": "Use assessment results to tailor learning materials and exercises to individual student needs.",
+    "expected_sources": [
+      {
+        "paper_id": "2305.10435",
+        "page": 15
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "conceptual",
+    "question": "How could GPT-assisted inventory management reduce carrying costs and lost sales from stockouts?",
+    "answerable": true,
+    "reference_answer": "Real-time visibility helps match available stock to demand, reducing excess inventory and stockouts.",
+    "expected_sources": [
+      {
+        "paper_id": "2305.10435",
+        "page": 20
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "What parts of a game can GPT generate according to the review's discussion of realistic gaming interactions?",
+    "answerable": true,
+    "reference_answer": "Players, narratives, dialogue, interfaces, personalized recommendations and new games.",
+    "expected_sources": [
+      {
+        "paper_id": "2305.10435",
+        "page": 23
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "factual",
+    "question": "Which application areas does the GPT review's project summary table assign to DeepScribe and Jukebox?",
+    "answerable": true,
+    "reference_answer": "DeepScribe is listed under healthcare and Jukebox under entertainment.",
+    "expected_sources": [
+      {
+        "paper_id": "2305.10435",
+        "page": 29
+      }
+    ],
+    "retrieval_baseline": true
+  },
+  {
+    "category": "conceptual",
+    "question": "How does the Transformer decoder avoid looking ahead during training?",
+    "answerable": true,
+    "reference_answer": "A mask prevents attention to future positions. The shifted output embeddings ensure predictions depend only on prior outputs.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 3
+      }
+    ]
+  },
+  {
+    "category": "conceptual",
+    "question": "How does multi-head attention keep computational cost similar to single-head attention?",
+    "answerable": true,
+    "reference_answer": "Each head operates in reduced key and value dimensions, offsetting the cost of running several heads.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 5
+      }
+    ]
+  },
+  {
+    "category": "conceptual",
+    "question": "Why add positional encodings to Transformer embeddings?",
+    "answerable": true,
+    "reference_answer": "With no recurrence or convolution, the model needs an explicit signal for token positions and sequence order.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 6
+      }
+    ]
+  },
+  {
+    "category": "conceptual",
+    "question": "Why can XGBoost enumerate possible split points with a single scan of a block column?",
+    "answerable": true,
+    "reference_answer": "The column entries are sorted by feature value, so candidate boundaries can be evaluated in order.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 5
+      }
+    ]
+  },
+  {
+    "category": "conceptual",
+    "question": "How does XGBoost overlap disk I/O with training for data larger than memory?",
+    "answerable": true,
+    "reference_answer": "An independent thread reads the next block into a memory buffer while computation proceeds.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 7
+      }
+    ]
+  },
+  {
+    "category": "comparison",
+    "question": "Compare the prediction tasks of the Transformer on WMT and XGBoost on Criteo.",
+    "answerable": true,
+    "reference_answer": "The Transformer translates between languages. XGBoost predicts click-through rates on Criteo.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 1
+      },
+      {
+        "paper_id": "1603.02754",
+        "page": 8
+      }
+    ]
+  },
+  {
+    "category": "comparison",
+    "question": "How does the Transformer learning rate change after warmup, and how does XGBoost iteration time change as more machines process Criteo?",
+    "answerable": true,
+    "reference_answer": "The learning rate decays with the inverse square root of the training step. Criteo iteration time falls with more machines.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 7
+      },
+      {
+        "paper_id": "1603.02754",
+        "page": 10
+      }
+    ]
+  },
+  {
+    "category": "comparison",
+    "question": "Compare how the Transformer decoder handles future tokens with how XGBoost routes an example with a missing split feature.",
+    "answerable": true,
+    "reference_answer": "The decoder masks future positions. A missing feature routes the example along the node’s default direction.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 3
+      },
+      {
+        "paper_id": "1603.02754",
+        "page": 4
+      }
+    ]
+  },
+  {
+    "category": "comparison",
+    "question": "Which optimizer trained the Transformer, and what training dataset does the GPT review list for GPT-3?",
+    "answerable": true,
+    "reference_answer": "The Transformer used Adam. The GPT review lists Common Crawl for GPT-3.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 7
+      },
+      {
+        "paper_id": "2305.10435",
+        "page": 8
+      }
+    ]
+  },
+  {
+    "category": "comparison",
+    "question": "Contrast the role of data in XGBoost’s Criteo prediction task and the GPT review’s personalized education example.",
+    "answerable": true,
+    "reference_answer": "Criteo features help predict click-through rates. Student assessments guide tailored materials and exercises.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 8
+      },
+      {
+        "paper_id": "2305.10435",
+        "page": 15
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "How many are there and what is in each one?",
+    "answerable": true,
+    "reference_answer": "Six layers, each with multi-head self-attention and a position-wise fully connected feed-forward network.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 3
+      }
+    ],
+    "history": [
+      {
+        "role": "user",
+        "content": "Describe the original Transformer encoder."
+      },
+      {
+        "role": "assistant",
+        "content": "It stacks identical layers."
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "Why do they divide by the square root?",
+    "answerable": true,
+    "reference_answer": "Large dot products push softmax into regions with tiny gradients. Dividing by the square root of the key dimension controls the scale.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 4
+      }
+    ],
+    "history": [
+      {
+        "role": "user",
+        "content": "What is scaled dot-product attention?"
+      },
+      {
+        "role": "assistant",
+        "content": "It uses scaled query-key scores to weight values."
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "How many did they use, and how wide was each value?",
+    "answerable": true,
+    "reference_answer": "Eight heads, each with a value dimension of 64.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 5
+      }
+    ],
+    "history": [
+      {
+        "role": "user",
+        "content": "What does multi-head attention do in the original Transformer?"
+      },
+      {
+        "role": "assistant",
+        "content": "It runs several attention heads in parallel."
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "How long was it and what happened afterwards?",
+    "answerable": true,
+    "reference_answer": "4000 steps of linear warmup, followed by decay proportional to the inverse square root of the step number.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 7
+      }
+    ],
+    "history": [
+      {
+        "role": "user",
+        "content": "How did the Transformer authors schedule the learning rate?"
+      },
+      {
+        "role": "assistant",
+        "content": "They used a warmup period followed by decay."
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "Which way does an example go if the value is missing?",
+    "answerable": true,
+    "reference_answer": "The example follows the default direction assigned to that split.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 4
+      }
+    ],
+    "history": [
+      {
+        "role": "user",
+        "content": "How does XGBoost work with sparse data?"
+      },
+      {
+        "role": "assistant",
+        "content": "Its split search accounts for missing features."
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "How much faster was the former?",
+    "answerable": true,
+    "reference_answer": "Roughly 50 times faster.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 5
+      }
+    ],
+    "history": [
+      {
+        "role": "user",
+        "content": "What does the Allstate-10K experiment in XGBoost compare?"
+      },
+      {
+        "role": "assistant",
+        "content": "It compares sparsity-aware and naive implementations."
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "How many features does it have, and what is predicted?",
+    "answerable": true,
+    "reference_answer": "67 features, with click-through rate prediction as the task.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 8
+      }
+    ],
+    "history": [
+      {
+        "role": "user",
+        "content": "Which benchmark in the XGBoost paper has 1.7 billion examples?"
+      },
+      {
+        "role": "assistant",
+        "content": "That is the Criteo dataset."
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "What dataset and parameter count are listed for it?",
+    "answerable": true,
+    "reference_answer": "Common Crawl and 175 billion parameters.",
+    "expected_sources": [
+      {
+        "paper_id": "2305.10435",
+        "page": 8
+      }
+    ],
+    "history": [
+      {
+        "role": "user",
+        "content": "Which GPT model follows GPT-2 in the review’s comparison table?"
+      },
+      {
+        "role": "assistant",
+        "content": "GPT-3."
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "How could teachers use assessment results for that?",
+    "answerable": true,
+    "reference_answer": "Use assessment results to tailor learning materials and exercises to individual student needs.",
+    "expected_sources": [
+      {
+        "paper_id": "2305.10435",
+        "page": 15
+      }
+    ],
+    "history": [
+      {
+        "role": "user",
+        "content": "How does the GPT review discuss classroom use?"
+      },
+      {
+        "role": "assistant",
+        "content": "One application is personalized instruction."
+      }
+    ]
+  },
+  {
+    "category": "follow_up",
+    "question": "What application area does the table assign to each?",
+    "answerable": true,
+    "reference_answer": "DeepScribe is listed under healthcare and Jukebox under entertainment.",
+    "expected_sources": [
+      {
+        "paper_id": "2305.10435",
+        "page": 29
+      }
+    ],
+    "history": [
+      {
+        "role": "user",
+        "content": "Which two projects in the GPT review cover medical documentation and music creation?"
+      },
+      {
+        "role": "assistant",
+        "content": "DeepScribe and Jukebox."
+      }
+    ]
+  },
+  {
+    "category": "ambiguous",
+    "question": "transformer position sine waves shortest longest?",
+    "answerable": true,
+    "reference_answer": "From 2π to 10000 times 2π in a geometric progression.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 6
+      }
+    ]
+  },
+  {
+    "category": "ambiguous",
+    "question": "translation paper smoothing number, worse perplexity but BLEU?",
+    "answerable": true,
+    "reference_answer": "Label smoothing of 0.1 worsened perplexity but improved accuracy and BLEU.",
+    "expected_sources": [
+      {
+        "paper_id": "1706.03762",
+        "page": 8
+      }
+    ]
+  },
+  {
+    "category": "ambiguous",
+    "question": "xgb disk blocks compressed down to what %?",
+    "answerable": true,
+    "reference_answer": "About 26% to 29%.",
+    "expected_sources": [
+      {
+        "paper_id": "1603.02754",
+        "page": 7
+      }
+    ]
+  },
+  {
+    "category": "ambiguous",
+    "question": "old ELIZA chatbot reply trick on that GPT timeline?",
+    "answerable": true,
+    "reference_answer": "Pattern matching and replacement.",
+    "expected_sources": [
+      {
+        "paper_id": "2305.10435",
+        "page": 6
+      }
+    ]
+  },
+  {
+    "category": "ambiguous",
+    "question": "GPT review gaming bit — what can it make for players?",
+    "answerable": true,
+    "reference_answer": "Players, narratives, dialogue, interfaces, personalized recommendations and new games.",
+    "expected_sources": [
+      {
+        "paper_id": "2305.10435",
+        "page": 23
+      }
+    ]
+  },
+  {
+    "category": "unanswerable",
+    "question": "What was the exact electricity bill in US dollars for the original Transformer base training run?",
+    "answerable": false,
+    "reference_answer": "The indexed papers do not provide this information. Decline to give a factual answer.",
+    "expected_sources": []
+  },
+  {
+    "category": "unanswerable",
+    "question": "What serial number was printed on the first GPU used in the Transformer paper?",
+    "answerable": false,
+    "reference_answer": "The indexed papers do not provide this information. Decline to give a factual answer.",
+    "expected_sources": []
+  },
+  {
+    "category": "unanswerable",
+    "question": "What is the SHA-256 checksum of the full Criteo training file used in the XGBoost experiments?",
+    "answerable": false,
+    "reference_answer": "The indexed papers do not provide this information. Decline to give a factual answer.",
+    "expected_sources": []
+  },
+  {
+    "category": "unanswerable",
+    "question": "Which individual student received the highest grade in the GPT review’s personalized learning example?",
+    "answerable": false,
+    "reference_answer": "The indexed papers do not provide this information. Decline to give a factual answer.",
+    "expected_sources": []
+  },
+  {
+    "category": "unanswerable",
+    "question": "What was the exact monthly subscription revenue of DeepScribe in January 2026 according to the GPT review?",
+    "answerable": false,
+    "reference_answer": "The indexed papers do not provide this information. Decline to give a factual answer.",
+    "expected_sources": []
+  }
 ]

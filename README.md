@@ -15,9 +15,7 @@
   </p>
 </div>
 
-Add arXiv papers by URL, search by keyword or meaning, and ask questions across your library. PaperLens uses retrieval-augmented generation (RAG) to provide answers with page-level citations.
-
-Both chat modes support **full and streaming responses** and use recent history to understand follow-ups. **Basic chat** searches once using your question as written. **Agentic chat** also uses history to rephrase follow-ups for search, checks the evidence, and retries when needed.
+PaperLens is a retrieval-augmented generation (RAG) application for exploring arXiv papers. It combines keyword and semantic search with optional reranking to find the most relevant passages across your library. You can receive answers in full or stream them as they’re generated, with citations to the supporting PDF pages.
 
 ## System architecture
 
@@ -138,11 +136,13 @@ uv.lock                   Locked Python dependencies
 
 ### From a question to a citation
 
+Both chat modes use recent conversation history to understand follow-ups and support **full and streaming responses**. **Basic chat** searches once using your question as written. **Agentic chat** can use that history to rewrite the search query before retrieval.
+
 | Stage | What happens |
 |---|---|
 | Retrieve | Lexical search uses BM25. Semantic search uses cosine similarity over Jina vectors. Hybrid search combines the two ranked lists with reciprocal rank fusion (RRF). |
 | Rerank | When enabled, Jina scores candidate passages against the query before the API selects the top `k`. Search can also keep just the highest-ranked passage per paper. |
-| Check evidence | In agentic mode, LangGraph uses recent history to resolve follow-ups. If the passages are insufficient, it rewrites and retrieves again, up to **three total attempts**. |
+| Check evidence | In agentic mode, LangGraph checks whether the passages support an answer. If the evidence falls short, it revises the query and searches again, up to **three total attempts**. |
 | Answer | Groq generates an answer from the selected passages. PaperLens turns passage numbers into links and sorted, unique page numbers using the indexed metadata. Only the final answer and sources reach the user. |
 
 ### Agentic chat workflow

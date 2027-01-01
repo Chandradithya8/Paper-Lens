@@ -127,8 +127,8 @@ def source_links(sources):
     return "\n\n**Sources**\n" + "\n".join(links)
 
 
-def stream_events(params, body):
-    with api.stream("POST", "/chat/stream", params=params, json=body) as response:
+def stream_events(params, body, endpoint="/chat"):
+    with api.stream("POST", endpoint + "/stream", params=params, json=body) as response:
         if response.is_error:
             response.read()
             raise gr.Error(api_error(response))
@@ -137,7 +137,7 @@ def stream_events(params, body):
                 yield json.loads(line[5:])
 
 
-def chat(question, history, mode, k, rerank, stream=True):
+def chat(question, history, mode, k, rerank, stream=True, agentic=False):
     question = question.strip()
     if not question:
         raise gr.Error("Enter a question.")
@@ -150,9 +150,10 @@ def chat(question, history, mode, k, rerank, stream=True):
     answer = ""
     params = {"search_type": mode, "k": k, "rerank": rerank}
     body = {"question": question, "history": previous}
+    endpoint = "/chat/agent" if agentic else "/chat"
     try:
         if stream:
-            for event in stream_events(params, body):
+            for event in stream_events(params, body, endpoint):
                 if event["type"] == "error":
                     raise gr.Error(event["detail"])
                 if event["type"] == "token":
@@ -166,7 +167,7 @@ def chat(question, history, mode, k, rerank, stream=True):
             else:
                 raise gr.Error("The response ended early. Please try again.")
         else:
-            response = request("POST", "/chat", params=params, json=body)
+            response = request("POST", endpoint, params=params, json=body)
             answer = response["answer"]
             sources = response["sources"]
     except (httpx.HTTPError, ValueError, gr.Error) as exc:
@@ -216,12 +217,16 @@ with gr.Blocks(title="PaperLens", analytics_enabled=False) as demo:
                     with gr.Row(elem_id="chat-controls"):
                         with gr.Accordion("Retrieval settings", open=False, elem_id="retrieval"):
                             chat_options = options(settings.CHAT_TOP_K, True)
+                        agentic = gr.Checkbox(value=False, label="Agentic mode", container=False,
+                                              scale=0, min_width=0, elem_id="agentic-mode",
+                                             elem_classes=["ranking", "chat-toggle"])
                         stream = gr.Checkbox(value=True, label="Stream response", container=False,
-                                             scale=0, min_width=0, elem_id="stream-response", elem_classes="ranking")
+                                             scale=0, min_width=0, elem_id="stream-response",
+                                             elem_classes=["ranking", "chat-toggle"])
                 with gr.Row(elem_id="chat-footer"):
                     indexed_count = gr.HTML(elem_id="indexed-count", scale=5)
                     clear = gr.Button("Clear chat", size="sm", scale=0, min_width=90)
-            reply = gr.on([question.submit, send.click], chat, [question, history, *chat_options, stream],
+            reply = gr.on([question.submit, send.click], chat, [question, history, *chat_options, stream, agentic],
                           [question, conversation, history], show_progress="hidden")
             gr.on([clear.click, conversation.clear], lambda: ("", [], []),
                   outputs=[question, conversation, history], cancels=[reply])

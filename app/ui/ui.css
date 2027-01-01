@@ -201,11 +201,11 @@ gradio-app {background:transparent !important}
 }
 #workspace #retrieval {display:contents}
 #retrieval > :not(button) {order:1; flex:0 0 100%; min-width:0}
-#chat-controls > :has(#stream-response), #stream-response {
+#chat-controls > :has(.chat-toggle), .chat-toggle {
   flex:0 0 auto !important; width:max-content !important; min-width:0 !important; margin:0;
 }
-#chat-controls > :has(#stream-response) {margin-right:auto}
-#chat-controls :is(:has(#stream-response), #stream-response, #stream-response :not(input)) {
+#chat-controls > :has(.chat-toggle) {margin-right:auto}
+#chat-controls :is(:has(.chat-toggle), .chat-toggle, .chat-toggle :not(input)) {
   border:none !important; background:transparent !important; box-shadow:none !important; padding:0 !important;
 }
 #chat-controls .ranking label {font-size:14px; color:#35485c; white-space:nowrap}

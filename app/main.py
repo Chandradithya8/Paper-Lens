@@ -8,7 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app.api import chat, context, search
+from app.api import agent, chat, context, search
 from app.config import settings
 from app.core import cache, db, retrieval, tracing
 from app.core.startup import initialize
@@ -43,6 +43,7 @@ app = FastAPI(title="PaperLens", lifespan=lifespan)
 app.include_router(context.router)
 app.include_router(search.router)
 app.include_router(chat.router)
+app.include_router(agent.router)
 
 
 def api_schema():

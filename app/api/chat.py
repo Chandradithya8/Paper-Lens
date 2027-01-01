@@ -12,7 +12,7 @@ from app.models.chat import ChatOptions, ChatRequest, ChatResponse
 router = APIRouter(tags=["Chat"], responses=service_errors("Chat service", "body.question: Field required"))
 
 
-def chat_events(http: Request, request: ChatRequest, options: ChatOptions):
+def chat_events(http: Request, request: ChatRequest, options: ChatOptions, run):
     """Yield chat events and translate retrieval and generation failures into HTTP errors."""
 
     history = [(message.role, message.content) for message in request.history]
@@ -20,7 +20,7 @@ def chat_events(http: Request, request: ChatRequest, options: ChatOptions):
         state = http.app.state
         with tracing.request_trace(state.langfuse, http.url.path, request.question, options.model_dump()) as trace:
             parts = []
-            for event in rag.chat_events(
+            for event in run(
                 state.es_client, request.question, history, redis=state.redis, trace=trace,
                 search_type=options.search_type, k=options.k, rerank=options.rerank
             ):
@@ -36,47 +36,15 @@ def chat_events(http: Request, request: ChatRequest, options: ChatOptions):
     except UPSTREAM_ERRORS as exc:
         raise upstream_error(exc, "Chat service") from exc
 
-
-@router.post("/chat")
-def chat(request: ChatRequest, options: Annotated[ChatOptions, Query()], http: Request) -> ChatResponse:
-    """Return a complete answer grounded in the indexed papers.
-
-    Send a `question` and optional `history` of user and assistant messages.
-    Use `search_type`, `k` and `rerank` to control how the API selects passages.
-    Only recent history is used to interpret the question.
-
-    Each cited paper appears once in `sources` with its title, URL and sorted,
-    unique page numbers. If the passages do not support an answer, the API
-    returns an explanation and an empty source list.
-    """
-
+def full_response(events):
     parts = []
-    for event in chat_events(http, request, options):
+    for event in events:
         if event["type"] == "token":
             parts.append(event["text"])
         else:
             return ChatResponse(answer="".join(parts).strip(), sources=event["sources"])
 
-
-@router.post(
-    "/chat/stream",
-    response_class=StreamingResponse,
-    responses={200: STREAM_RESPONSE},
-)
-def stream_chat(request: ChatRequest, options: Annotated[ChatOptions, Query()], http: Request):
-    """Stream an answer as server-sent events using the same inputs as `POST /chat`.
-
-    Each `data` field contains a JSON object. Append the `text` from each
-    `token` event to build the answer. A successful stream ends with a
-    `sources` event containing the cited papers and their page numbers.
-
-    Invalid requests return HTTP 400. Failures before the first event return
-    an HTTP error with a JSON `detail` message. Once the stream starts, the
-    HTTP status stays 200. A failure ends the stream with an `error` event
-    containing `status_code` and `detail`.
-    """
-
-    events = chat_events(http, request, options)
+def stream_response(http, events):
     # Resolve retrieval errors before sending the HTTP headers.
     first = next(events)
 
@@ -97,3 +65,41 @@ def stream_chat(request: ChatRequest, options: Annotated[ChatOptions, Query()], 
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@router.post("/chat")
+def chat(request: ChatRequest, options: Annotated[ChatOptions, Query()], http: Request) -> ChatResponse:
+    """Return a complete answer grounded in the indexed papers.
+
+    Send a `question` and optional `history` of user and assistant messages.
+    Use `search_type`, `k` and `rerank` to control how the API selects passages.
+    Only recent history is used to interpret the question.
+
+    Each cited paper appears once in `sources` with its title, URL and sorted,
+    unique page numbers. If the passages do not support an answer, the API
+    returns an explanation and an empty source list.
+    """
+
+    return full_response(chat_events(http, request, options, rag.chat_events))
+
+
+@router.post(
+    "/chat/stream",
+    response_class=StreamingResponse,
+    responses={200: STREAM_RESPONSE},
+)
+def stream_chat(request: ChatRequest, options: Annotated[ChatOptions, Query()], http: Request):
+    """Stream an answer as server-sent events using the same inputs as `POST /chat`.
+
+    Each `data` field contains a JSON object. Append the `text` from each
+    `token` event to build the answer. A successful stream ends with a
+    `sources` event containing the cited papers and their page numbers.
+
+    Invalid requests return HTTP 400. Failures before the first event return
+    an HTTP error with a JSON `detail` message. Once the stream starts, the
+    HTTP status stays 200. A failure ends the stream with an `error` event
+    containing `status_code` and `detail`.
+    """
+
+    return stream_response(http, chat_events(http, request, options, rag.chat_events))
+

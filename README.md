@@ -15,15 +15,9 @@
   </p>
 </div>
 
-PaperLens turns a collection of arXiv papers into a searchable research library. Add a paper by URL, then search across your collection by keyword, meaning, or both. Ask a question in plain language and follow the citations to the PDF pages that support the answer.
+Add arXiv papers by URL, search by keyword or meaning, and ask questions across your library. PaperLens uses retrieval-augmented generation (RAG) to provide answers with page-level citations.
 
-PaperLens uses retrieval-augmented generation (RAG) to answer questions with evidence from your papers. Both chat modes use recent conversation history to understand follow-ups. **Basic chat** searches once using your latest question as written. **Agentic chat** also uses the conversation to turn follow-ups into standalone search queries. It checks the evidence and can refine the query and search again if the passages don’t support an answer.
-
-<p align="center">
-  <img src="docs/screenshots/chat-demo.gif" width="800" alt="Typing a question, changing retrieval to Semantic with three results, enabling Agentic mode and sending the message to receive a cited answer">
-</p>
-
-<p align="center"><a href="docs/screenshots/chat.png">Chat screenshot</a> · <a href="docs/screenshots/answer.png">Example answer</a></p>
+Both chat modes support **full and streaming responses** and use recent history to understand follow-ups. **Basic chat** searches once using your question as written. **Agentic chat** also uses history to rephrase follow-ups for search, checks the evidence, and retries when needed.
 
 ## System architecture
 
@@ -74,9 +68,9 @@ Gradio, FastAPI, Airflow, PostgreSQL, Elasticsearch and Redis run in the `servic
 
 ## User interface
 
-The three Gradio tabs have distinct URLs. Switching tabs keeps the current session's chat history and search results. Select a screenshot to open it at full resolution.
+Switching between tabs preserves your chat history and search results for the current session. Select a screenshot to open it at full resolution.
 
-| [Chat](http://localhost:7860/chat) | [Search](http://localhost:7860/search) | [Context](http://localhost:7860/context) |
+| Chat tab | Search tab | Context tab |
 |---|---|---|
 | [![A chat answer citing Attention Is All You Need](docs/screenshots/answer.png)](docs/screenshots/answer.png) | [![Ranked passages with search latency and retrieval controls](docs/screenshots/search.png)](docs/screenshots/search.png) | [![Paper library showing arXiv links and ingestion status](docs/screenshots/context.png)](docs/screenshots/context.png) |
 | Ask a question, enable agentic mode or stream the answer. Follow the source links to check the evidence. | Compare search modes, change `k`, rerank or group by paper. The UI displays result count and round-trip latency. | Add an abstract or PDF URL. The library refreshes while papers are processing. |
@@ -169,6 +163,12 @@ Redis stores exact matches for query embeddings, ranked results and completed re
 ### Tracing
 
 Optional Langfuse Cloud traces cover search, context and chat. The retrieval observation records cache hits. Chat traces record response cache hits, and agentic traces include attempt count and evidence sufficiency. A cached answer skips generation.
+
+<p align="center">
+  <img src="docs/screenshots/chat-demo.gif" width="800" alt="Typing a question, changing retrieval to Semantic with three results, enabling Agentic mode and sending the message to receive a cited answer">
+</p>
+
+<p align="center"><a href="docs/screenshots/chat.png">Chat screenshot</a> · <a href="docs/screenshots/answer.png">Example answer</a></p>
 
 ## Run on a Kubernetes cluster
 
@@ -278,22 +278,26 @@ curl -N "$API_BASE_URL/chat/agent/stream" \
 
 ### Live evaluation
 
-The evaluator compares basic and agentic chat on the same [50 questions](eval/questions.json). First index [Attention Is All You Need](https://arxiv.org/abs/1706.03762), [XGBoost](https://arxiv.org/abs/1603.02754) and [the GPT review](https://arxiv.org/abs/2305.10435). Configure the local API settings, including required credential fields, Elasticsearch, the CA, Jina and Groq. Redis is needed only for the separate cache timing check.
+The [evaluator](eval/evaluate.py) compares basic and agentic chat on [50 questions](eval/questions.json), including 45 answerable questions and 5 unanswerable ones. A subset of 20 questions also tests retrieval independently.
+
+First index [Attention Is All You Need](https://arxiv.org/abs/1706.03762), [XGBoost](https://arxiv.org/abs/1603.02754) and [the GPT review](https://arxiv.org/abs/2305.10435). Fill in the required settings in `.env` and ensure the evaluator can reach Elasticsearch, Jina and Groq. It uses the configured Elasticsearch index, so additional papers can affect the rankings.
 
 ```bash
 uv run --locked python -m eval.evaluate
 ```
 
-The [evaluator](eval/evaluate.py) invokes both routes in-process with caching disabled. It makes live provider calls and writes `eval/results.md` after the run finishes. An interrupted run does not resume. The repository contains no published scores yet.
+The evaluator calls `/chat` and `/chat/agent` in-process with hybrid search, reranking, `k=5` and caching disabled. It passes the supplied history for follow-ups. No running API server is required. The run makes live provider calls and writes `eval/results.md` only after completion. Interrupted runs start over.
 
 | Measurement | What the report covers |
 |---|---|
-| Retrieval baseline | Hit Rate@5 and MRR for the original 20 questions, matching paper ID and PDF page across four ranking strategies |
-| Answer quality | Faithfulness, relevance and correctness on a 1–5 scale, citation support and coverage, correct and false refusals |
-| Agent behavior | Final evidence coverage, mean attempts and recovery after an initial miss |
-| Performance | Mean and P95 latency, reported model tokens and a separate verified cache miss/hit pair |
+| Retrieval baseline | Lexical, semantic, hybrid and reranked hybrid search. Hit Rate@5 measures the share of questions with a matching paper ID and PDF page in the top five. MRR averages the reciprocal rank of the first match, scoring misses as zero. Its cutoff is `max(5, RERANK_CANDIDATES)`, default 20. |
+| Answer quality | Faithfulness, relevance and correctness on a 1–5 scale, plus correct and false refusal rates. |
+| Citations | Accuracy measures the share of cited pages judged to support a claim. Coverage measures the share of answerable questions that received at least one citation. |
+| Retrieval attempts | Mean attempts and the share of answerable questions where the last search found every expected paper and page. Retry recovery measures this share among initial misses that were retried. |
+| Performance | Mean and P95 endpoint latency, including retries, and reported model token usage. Both exclude the separate judging step. |
+| Response cache | When Redis is available, a separate check times one `/chat` cache miss and a verified hit for the same question. |
 
-Results are grouped by factual, conceptual, comparison, follow-up, ambiguous and unanswerable questions. The same model family generates and judges answers. Review the reference answers and source pages before treating the scores as a benchmark.
+The report compares chat modes overall and by category (factual, conceptual, comparison, follow-up, ambiguous and unanswerable). The same model generates and judges answers, which can bias scores. Review the reference answers and source pages before drawing conclusions.
 
 ## Builds and releases
 
@@ -301,7 +305,8 @@ The [GitHub Actions workflows](.github/workflows) run manually or on relevant ch
 
 | Artifact | Published location | Version convention |
 |---|---|---|
-| [API](.github/workflows/api.yml) and [UI](.github/workflows/ui.yml) | [chandradithya/services-core](https://hub.docker.com/r/chandradithya/services-core) | `paperlens-api-vN`, `paperlens-ui-vN` |
+| [UI](.github/workflows/ui.yml) | [chandradithya/services-core](https://hub.docker.com/r/chandradithya/services-core) | `paperlens-ui-vN` |
+| [Backend API](.github/workflows/api.yml) | [chandradithya/services-core](https://hub.docker.com/r/chandradithya/services-core) | `paperlens-api-vN` |
 | [Airflow](.github/workflows/airflow.yml) | Same container repository | `airflow-ingest-<Airflow version>-vN` |
 | [Helm charts](.github/workflows/helm.yml) | `oci://registry-1.docker.io/chandradithya/` | Chart major and minor plus the workflow run number as patch |
 

@@ -11,6 +11,7 @@ import gradio as gr
 import httpx
 from pydantic import PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from starlette.middleware import Middleware
 
 HERE = Path(__file__).resolve().parent
 
@@ -205,7 +206,7 @@ def composer(label, placeholder, action, icon):
 with gr.Blocks(title="PaperLens", analytics_enabled=False) as demo:
     gr.HTML('<div class="brand"><span></span>PaperLens</div>', elem_id="brand")
     with gr.Tabs(elem_id="workspace"):
-        with gr.Tab("Chat") as chat_tab:
+        with gr.Tab("Chat", elem_id="chat-tab") as chat_tab:
             history = gr.State([])
             with gr.Column(elem_id="chat-panel"):
                 conversation = gr.Chatbot(
@@ -231,7 +232,7 @@ with gr.Blocks(title="PaperLens", analytics_enabled=False) as demo:
             gr.on([clear.click, conversation.clear], lambda: ("", [], []),
                   outputs=[question, conversation, history], cancels=[reply])
 
-        with gr.Tab("Search"):
+        with gr.Tab("Search", elem_id="search-tab"):
             with gr.Row(elem_id="search-heading"):
                 gr.HTML("<h1>Search <em>papers</em></h1><p>Find passages across all indexed papers.</p>", scale=5)
                 clear_search = gr.Button("Clear search", size="sm", scale=0, min_width=120, elem_id="clear-search")
@@ -243,7 +244,7 @@ with gr.Blocks(title="PaperLens", analytics_enabled=False) as demo:
             clear_search.click(lambda: ("", ""), outputs=[query, results], cancels=[lookup],
                                queue=False, api_name="clear_search", show_progress="hidden")
 
-        with gr.Tab("Context") as context_tab:
+        with gr.Tab("Context", elem_id="context-tab") as context_tab:
             with gr.Column(elem_id="hero"):
                 gr.HTML('<h1>Paper <em>library</em></h1><p>Add arXiv papers to search and chat across your collection.</p>'
                         + (HERE / "library.svg").read_text())
@@ -260,6 +261,17 @@ with gr.Blocks(title="PaperLens", analytics_enabled=False) as demo:
             gr.on([url.submit, add.click], add_paper, url, [url, *library], show_progress="minimal")
 
 
+def tab_routes(app):
+    """Serve the same Gradio workspace on direct visits to each tab URL."""
+    async def route(scope, receive, send):
+        if scope["type"] == "http" and scope["method"] in {"GET", "HEAD"}:
+            if scope["path"].rstrip("/") in {"/chat", "/search", "/context"}:
+                scope = {**scope, "path": "/", "raw_path": b"/"}
+        await app(scope, receive, send)
+
+    return route
+
+
 def launch():
     theme = gr.themes.Base(
         primary_hue="teal", secondary_hue="orange",
@@ -271,5 +283,7 @@ def launch():
     illustration = b64encode((HERE / "chat.svg").read_bytes()).decode()
     demo.launch(
         server_name=settings.UI_HOST, server_port=settings.UI_PORT, theme=theme,
+        app_kwargs={"middleware": [Middleware(tab_routes)]},
+        js=(HERE / "tabs.js").read_text(),
         css=(HERE / "ui.css").read_text().replace("CHAT_ART", illustration), footer_links=[], share=False,
     )

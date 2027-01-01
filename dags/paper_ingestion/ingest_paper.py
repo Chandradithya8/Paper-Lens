@@ -10,9 +10,12 @@ from uuid import NAMESPACE_URL, uuid5
 
 from airflow.sdk import dag, get_current_context, task
 
-# Add the checkout root so Airflow can import the dags package.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from dags import config
+# Airflow can parse this file without adding the GitSync DAG root to sys.path.
+dag_root = str(Path(__file__).resolve().parents[1])
+if dag_root not in sys.path:
+    sys.path.insert(0, dag_root)
+
+from paper_ingestion import config
 
 
 def run_conf():
@@ -26,7 +29,7 @@ def work_dir():
 
 
 def mark_failed(context):
-    from dags import db
+    from paper_ingestion import db
 
     paper_id = context["dag_run"].conf.get("paper_id")
     error = context.get("exception") or context.get("reason") or "Ingestion failed or timed out"
@@ -45,7 +48,7 @@ def mark_failed(context):
 def build_ingestion_dag():
     @task
     def validate_paper():
-        from dags import db, ingestion
+        from paper_ingestion import db, ingestion
 
         conf = run_conf()
         ingestion.validate_paper(conf["paper_id"], conf["url"])
@@ -54,7 +57,7 @@ def build_ingestion_dag():
 
     @task
     def fetch_title():
-        from dags import db, ingestion
+        from paper_ingestion import db, ingestion
 
         paper_id = run_conf()["paper_id"]
         title = ingestion.fetch_title(paper_id)
@@ -63,28 +66,28 @@ def build_ingestion_dag():
 
     @task
     def download_paper():
-        from dags import ingestion
+        from paper_ingestion import ingestion
 
         pdf = ingestion.download_paper(run_conf()["paper_id"])
         (work_dir() / "paper.pdf").write_bytes(pdf)
 
     @task
     def extract_pages():
-        from dags import ingestion
+        from paper_ingestion import ingestion
 
         pages = ingestion.extract_pages(work_dir() / "paper.pdf")
         (work_dir() / "pages.json").write_text(json.dumps(pages))
 
     @task
     def validate_pages():
-        from dags import ingestion
+        from paper_ingestion import ingestion
 
         pages = json.loads((work_dir() / "pages.json").read_text())
         ingestion.validate_pages(pages)
 
     @task
     def chunk_pages():
-        from dags import ingestion
+        from paper_ingestion import ingestion
 
         pages = json.loads((work_dir() / "pages.json").read_text())
         chunks = ingestion.chunk_pages(pages)
@@ -92,7 +95,7 @@ def build_ingestion_dag():
 
     @task
     def embed_chunks():
-        from dags import ingestion
+        from paper_ingestion import ingestion
 
         chunks = json.loads((work_dir() / "chunks.json").read_text())
         vectors = ingestion.embed([text for _, _, text in chunks])
@@ -100,7 +103,7 @@ def build_ingestion_dag():
 
     @task
     def index_chunks(title):
-        from dags import db, ingestion
+        from paper_ingestion import db, ingestion
 
         conf = run_conf()
         chunks = json.loads((work_dir() / "chunks.json").read_text())

@@ -1,0 +1,29 @@
+name: Publish API image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Dockerfile.api'
+      - 'app/*.py'
+      - 'app/api/**'
+      - 'app/core/**'
+      - 'app/models/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.dockerignore'
+      - '.github/workflows/api.yml'
+      - '.github/workflows/publish-image.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      dockerfile: Dockerfile.api
+      prefix: paperlens-api
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

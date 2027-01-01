@@ -1,0 +1,27 @@
+name: Publish UI image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Dockerfile.ui'
+      - 'app/__init__.py'
+      - 'app/ui/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.dockerignore'
+      - '.github/workflows/ui.yml'
+      - '.github/workflows/publish-image.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      dockerfile: Dockerfile.ui
+      prefix: paperlens-ui
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

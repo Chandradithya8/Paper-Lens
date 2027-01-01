@@ -1,0 +1,7 @@
+**
+!pyproject.toml
+!uv.lock
+!app/**/*.py
+!app/ui/*.css
+!app/ui/*.js
+!app/ui/*.svg

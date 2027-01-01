@@ -1,0 +1,25 @@
+name: Publish Airflow image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'dags/Dockerfile.airflow'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - '.dockerignore'
+      - '.github/workflows/airflow.yml'
+      - '.github/workflows/publish-image.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    uses: ./.github/workflows/publish-image.yml
+    with:
+      dockerfile: dags/Dockerfile.airflow
+      prefix: airflow-ingest
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

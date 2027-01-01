@@ -2,7 +2,7 @@
 
 import psycopg
 
-from dags import config
+from paper_ingestion import config
 
 
 def start_paper(paper_id, url):

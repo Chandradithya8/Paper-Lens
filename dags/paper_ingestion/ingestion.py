@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 
-from dags import config
+from paper_ingestion import config
 
 
 def validate_paper(paper_id, url):

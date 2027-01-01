@@ -4,7 +4,7 @@ from fastapi import APIRouter, Query, Request
 
 from app.api.responses import service_errors
 from app.config import settings
-from app.core import retrieval
+from app.core import retrieval, tracing
 from app.exceptions import UPSTREAM_ERRORS, upstream_error
 from app.models.search import PaperResult, SearchRequest, SearchResult
 
@@ -32,16 +32,21 @@ def search(
     list may contain fewer than `k` distinct papers.
     """
 
-    try:
-        chunks = retrieval.search(
-            http.app.state.es_client, request.query, search_type, k,
-            use_rerank=rerank, unique_papers=unique_papers, redis=http.app.state.redis,
-        )
-    except UPSTREAM_ERRORS as exc:
-        raise upstream_error(exc, "Search service") from exc
+    options = {"search_type": search_type, "k": k, "rerank": rerank, "unique_papers": unique_papers}
+    with tracing.request_trace(http.app.state.langfuse, "/search", request.query, options) as trace:
+        try:
+            chunks = retrieval.search(
+                http.app.state.es_client, request.query, search_type, k,
+                use_rerank=rerank, unique_papers=unique_papers, redis=http.app.state.redis, trace=trace,
+            )
+        except UPSTREAM_ERRORS as exc:
+            raise upstream_error(exc, "Search service") from exc
 
-    result_type = PaperResult if unique_papers else SearchResult
-    return [
-        result_type(**chunk, snippet=retrieval.make_snippet(chunk["text"], request.query))
-        for chunk in chunks
-    ]
+        result_type = PaperResult if unique_papers else SearchResult
+        results = [
+            result_type(**chunk, snippet=retrieval.make_snippet(chunk["text"], request.query))
+            for chunk in chunks
+        ]
+        if trace is not None:
+            trace.update(output={"count": len(results)})
+        return results

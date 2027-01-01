@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, Request
 
 from app.api.responses import DATABASE_ERRORS, error, service_errors
-from app.core import context, db
+from app.core import context, db, tracing
 from app.exceptions import UPSTREAM_ERRORS, upstream_error
 from app.models.context import ContextRequest, Paper, PaperStatus
 
@@ -25,20 +25,30 @@ async def add_paper(request: ContextRequest, http: Request) -> Paper:
     the paper as failed and reports the ingestion error. Resubmit the same URL to retry.
     """
 
-    try:
-        paper_id, url = context.parse_url(request.url)
-    except ValueError as exc:
-        raise HTTPException(400, "Expected an arXiv abstract or PDF URL") from exc
-
-    paper, should_trigger = await db.claim_paper(http.app.state.db_pool, paper_id, url)
-    if should_trigger:
+    state = http.app.state
+    with tracing.request_trace(state.langfuse, "POST /context") as trace:
         try:
-            await context.trigger_ingestion(paper_id, url)
-        except UPSTREAM_ERRORS as exc:
-            error = upstream_error(exc, "Airflow")
-            await db.fail_trigger(http.app.state.db_pool, paper_id, error.detail)
-            raise error from exc
-    return Paper(**paper)
+            paper_id, url = context.parse_url(request.url)
+        except ValueError as exc:
+            raise HTTPException(400, "Expected an arXiv abstract or PDF URL") from exc
+
+        if trace is not None:
+            trace.update(input={"paper_id": paper_id})
+        with tracing.step(trace, "db.claim_paper"):
+            paper, should_trigger = await db.claim_paper(state.db_pool, paper_id, url)
+        if should_trigger:
+            try:
+                with tracing.step(trace, "airflow.trigger_ingestion"):
+                    await context.trigger_ingestion(paper_id, url)
+            except UPSTREAM_ERRORS as exc:
+                error = upstream_error(exc, "Airflow")
+                with tracing.step(trace, "db.fail_trigger"):
+                    await db.fail_trigger(state.db_pool, paper_id, error.detail)
+                raise error from exc
+        result = Paper(**paper)
+        if trace is not None:
+            trace.update(output={"status": result.status, "triggered": should_trigger})
+        return result
 
 
 @router.get("/context")
@@ -49,7 +59,12 @@ async def list_papers(http: Request) -> list[Paper]:
     The title can be null until ingestion retrieves it.
     """
 
-    return await db.list_papers(http.app.state.db_pool)
+    with tracing.request_trace(http.app.state.langfuse, "GET /context") as trace:
+        with tracing.step(trace, "db.list_papers"):
+            papers = await db.list_papers(http.app.state.db_pool)
+        if trace is not None:
+            trace.update(output={"count": len(papers)})
+        return papers
 
 
 @router.get(
@@ -64,7 +79,12 @@ async def get_paper_status(paper_id: str, http: Request) -> PaperStatus:
     `processing`, `succeeded` or `failed`. An unknown ID returns 400.
     """
 
-    paper = await db.get_paper_status(http.app.state.db_pool, paper_id)
-    if paper is None:
-        raise HTTPException(400, "Paper not found")
-    return PaperStatus(**paper)
+    with tracing.request_trace(http.app.state.langfuse, "GET /context/{paper_id}/status", paper_id) as trace:
+        with tracing.step(trace, "db.get_paper_status"):
+            paper = await db.get_paper_status(http.app.state.db_pool, paper_id)
+        if paper is None:
+            raise HTTPException(400, "Paper not found")
+        result = PaperStatus(**paper)
+        if trace is not None:
+            trace.update(output={"status": result.status})
+        return result

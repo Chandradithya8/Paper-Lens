@@ -1,4 +1,4 @@
-"""Langfuse Cloud tracing for full and streaming chat."""
+"""Langfuse Cloud tracing for PaperLens API requests."""
 
 import logging
 from contextlib import contextmanager, nullcontext
@@ -21,13 +21,13 @@ def create_client():
 
 
 @contextmanager
-def chat_trace(client, endpoint, question, options):
+def request_trace(client, endpoint, payload=None, options=None):
     if client is None:
         yield None
         return
 
     # FastAPI can resume a stream on another thread. Pass the parent explicitly.
-    trace = client.start_observation(name=endpoint, input=question, metadata=options)
+    trace = client.start_observation(name=endpoint, input=payload, metadata=options)
     try:
         yield trace
     except Exception as exc:

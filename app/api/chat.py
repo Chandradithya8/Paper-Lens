@@ -18,7 +18,7 @@ def chat_events(http: Request, request: ChatRequest, options: ChatOptions):
     history = [(message.role, message.content) for message in request.history]
     try:
         state = http.app.state
-        with tracing.chat_trace(state.langfuse, http.url.path, request.question, options.model_dump()) as trace:
+        with tracing.request_trace(state.langfuse, http.url.path, request.question, options.model_dump()) as trace:
             parts = []
             for event in rag.chat_events(
                 state.es_client, request.question, history, redis=state.redis, trace=trace,

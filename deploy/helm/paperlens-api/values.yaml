@@ -1,0 +1,97 @@
+deployment:
+  replicaCount: 1
+  image:
+    repository: chandradithya/services-core
+    tag: paperlens-api-v1
+    pullPolicy: IfNotPresent
+  imagePullSecrets: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+  startupProbe:
+    tcpSocket:
+      port: http
+    periodSeconds: 5
+    failureThreshold: 36
+  readinessProbe:
+    httpGet:
+      path: /openapi.json
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 3
+  livenessProbe:
+    tcpSocket:
+      port: http
+    periodSeconds: 20
+
+service:
+  type: ClusterIP
+  port: 8000
+  nodePort: null
+
+# Supply credentials in a private values file and the CA via --set-file.
+secrets:
+  PGPASSWORD: ""
+  AIRFLOW_PASSWORD: ""
+  ES_PASSWORD: ""
+  JINA_API_KEY: ""
+  GROQ_API_KEY: ""
+  REDIS_PASSWORD: ""
+  LANGFUSE_PUBLIC_KEY: ""
+  LANGFUSE_SECRET_KEY: ""
+  ES_CA_PEM: ""
+
+# Non-secret settings. The default hosts match k8s/README.md.
+configmap:
+  PGHOST: my-postgresql.services-core.svc.cluster.local
+  PGPORT: 5432
+  PGUSER: postgres
+  PG_MAINTENANCE_DB: postgres
+  APP_DB: paperlens
+  DB_POOL_MIN_SIZE: 1
+  DB_POOL_MAX_SIZE: 5
+  DB_POOL_TIMEOUT: 10
+
+  AIRFLOW_URL: http://my-airflow-api-server.services-core.svc.cluster.local:8080
+  AIRFLOW_USERNAME: admin
+  AIRFLOW_DAG_ID: ingest_paper
+
+  REDIS_HOST: my-redis-master.services-core.svc.cluster.local
+  REDIS_PORT: 6379
+  REDIS_TIMEOUT_SECONDS: 0.5
+  CACHE_ENABLED: true
+  CACHE_TTL_SECONDS: 300
+
+  ES_URL: https://elasticsearch-es-http.services-core.svc.cluster.local:9200
+  ES_TLS_NAME: elasticsearch-es-http.services-core.svc
+  ES_CA_CERT: /opt/certs/es-ca.crt
+  ES_USERNAME: elastic
+  ES_INDEX: paper_chunks
+  ES_POOL_MAX_SIZE: 10
+  ES_POOL_TIMEOUT: 10
+  ES_KEEPALIVE_SECONDS: 30
+
+  JINA_EMBEDDINGS_URL: https://api.jina.ai/v1/embeddings
+  JINA_EMBEDDING_MODEL: jina-embeddings-v3
+  EMBEDDING_DIMS: 1024
+  JINA_RERANK_URL: https://api.jina.ai/v1/rerank
+  JINA_RERANK_MODEL: jina-reranker-v2-base-multilingual
+
+  STARTUP_TIMEOUT_SECONDS: 10
+  HTTP_TIMEOUT_SECONDS: 60
+  SEARCH_DEFAULT_K: 5
+  SEARCH_SNIPPET_CHARS: 400
+  KNN_CANDIDATES: 50
+  RERANK_CANDIDATES: 20
+  RRF_WINDOW: 20
+  RRF_CONSTANT: 60
+
+  GROQ_BASE_URL: https://api.groq.com
+  GROQ_MODEL: openai/gpt-oss-20b
+  CHAT_HISTORY_MESSAGES: 6
+  CHAT_TOP_K: 5
+  LANGFUSE_BASE_URL: https://jp.cloud.langfuse.com

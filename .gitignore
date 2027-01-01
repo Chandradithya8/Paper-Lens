@@ -5,3 +5,5 @@ es-ca.crt
 .DS_Store
 *.md
 !eval/results.md
+!k8s/README.md
+!deploy/helm/README.md

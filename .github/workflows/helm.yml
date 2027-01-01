@@ -1,0 +1,56 @@
+name: Publish PaperLens Helm charts
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'deploy/helm/paperlens-api/**'
+      - 'deploy/helm/paperlens-ui/**'
+      - '.github/workflows/helm.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+
+      - name: Validate and package both charts
+        run: |
+          mkdir -p dist
+          for chart in deploy/helm/paperlens-{api,ui}; do
+            # Use placeholders only for validation. Packages retain empty defaults.
+            args=()
+            if [[ "$chart" == "deploy/helm/paperlens-api" ]]; then
+              for key in PGPASSWORD AIRFLOW_PASSWORD ES_PASSWORD JINA_API_KEY GROQ_API_KEY ES_CA_PEM; do
+                args+=(--set-string "secrets.$key=validation-only")
+              done
+            fi
+            helm lint --strict "$chart" "${args[@]}"
+            helm template "$(basename "$chart")" "$chart" --namespace services-core "${args[@]}" > /dev/null
+            # Chart.yaml sets the major and minor series. Each workflow run gets a new patch.
+            version=$(awk '/^version:/ {print $2}' "$chart/Chart.yaml")
+            helm package "$chart" --version "${version%.*}.${GITHUB_RUN_NUMBER}" --destination dist
+          done
+
+      - name: Log in to Docker Hub
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          printf '%s' "$DOCKERHUB_TOKEN" | helm registry login registry-1.docker.io \
+            --username chandradithya --password-stdin
+
+      - name: Push OCI charts
+        run: |
+          for package in dist/*.tgz; do
+            helm push "$package" oci://registry-1.docker.io/chandradithya
+          done

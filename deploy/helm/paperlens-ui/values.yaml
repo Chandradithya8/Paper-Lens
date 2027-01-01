@@ -1,0 +1,25 @@
+replicaCount: 1
+image:
+  repository: chandradithya/services-core
+  tag: paperlens-ui-v1
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+service:
+  type: ClusterIP
+  port: 7860
+  nodePort: null
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: "1"
+    memory: 1Gi
+
+# The API Service name matches its Helm release name.
+env:
+  API_BASE_URL: http://paperlens-api:8000
+  UI_HOST: 0.0.0.0
+  UI_PORT: "7860"

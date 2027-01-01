@@ -1,0 +1,5 @@
+apiVersion: v2
+name: paperlens-api
+description: FastAPI backend for paper search, ingestion and chat
+type: application
+version: 0.1.0

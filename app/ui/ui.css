@@ -196,6 +196,7 @@ gradio-app {background:transparent !important}
   #workspace #conversation .placeholder h1:before {display:none}
 }
 #chat-controls {
+  position:relative; overflow:visible;
   align-items:center; justify-content:flex-start; gap:4px 16px;
   --block-border-width:0px; --block-padding:0px; --block-shadow:none;
 }
@@ -209,6 +210,20 @@ gradio-app {background:transparent !important}
   border:none !important; background:transparent !important; box-shadow:none !important; padding:0 !important;
 }
 #chat-controls .ranking label {font-size:14px; color:#35485c; white-space:nowrap}
+#chat-controls::after {
+  position:absolute; bottom:calc(100% + 6px); z-index:10;
+  width:min(300px, 85%); box-sizing:border-box; padding:10px 14px; border-radius:10px;
+  background:#173651; color:white; box-shadow:0 5px 18px #17365126;
+  font-size:13px; line-height:1.5; text-align:left; white-space:normal; pointer-events:none;
+}
+#chat-controls:has(#agentic-mode:hover, #agentic-mode input:focus-visible)::after {
+  content:"Checks the evidence before answering. If the papers don’t provide enough support, it rewrites your query and retries the search up to twice.";
+  left:min(15%, 120px);
+}
+#chat-controls:has(#stream-response:hover, #stream-response input:focus-visible)::after {
+  content:"See the answer as it’s generated. Turn this off to show the full answer all at once.";
+  left:clamp(0px, 100% - 300px, 280px);
+}
 #retrieval > button {
   color:#00645d; font-size:14px; font-weight:500; background:#dff6f0;
   width:max-content; gap:9px; border-radius:20px; padding:8px 13px; margin:0 6px 3px;

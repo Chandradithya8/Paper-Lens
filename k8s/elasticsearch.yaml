@@ -1,0 +1,38 @@
+fullnameOverride: elasticsearch
+http:
+  service:
+    spec:
+      ports:
+        - name: https
+          nodePort: 30092
+          port: 9200
+          targetPort: 9200
+      type: NodePort
+nodeSets:
+  - config:
+      node.store.allow_mmap: false
+    count: 1
+    name: default
+    podTemplate:
+      spec:
+        containers:
+          - env:
+              - name: ES_JAVA_OPTS
+                value: -Xms768m -Xmx768m
+            name: elasticsearch
+            resources:
+              limits:
+                cpu: "1"
+                memory: 1536Mi
+              requests:
+                cpu: 200m
+                memory: 1536Mi
+    volumeClaimTemplates:
+      - metadata:
+          name: elasticsearch-data
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 5Gi

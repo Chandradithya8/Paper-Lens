@@ -1,0 +1,100 @@
+apiServer:
+  resources:
+    limits:
+      cpu: "1"
+      memory: 1536Mi
+    requests:
+      cpu: 100m
+      memory: 768Mi
+  service:
+    ports:
+      - name: api-server
+        nodePort: 30080
+        port: '{{ .Values.ports.apiServer }}'
+    type: NodePort
+config:
+  api:
+    workers: 1
+  core:
+    parallelism: 4
+dagProcessor:
+  logGroomerSidecar:
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 10m
+        memory: 32Mi
+  resources:
+    limits:
+      cpu: 500m
+      memory: 512Mi
+    requests:
+      cpu: 100m
+      memory: 256Mi
+dags:
+  gitSync:
+    branch: main
+    depth: 1
+    enabled: true
+    period: 60s
+    ref: main
+    repo: https://github.com/Chandradithya8/Paper-Lens.git
+    subPath: dags
+  persistence:
+    enabled: false
+executor: LocalExecutor
+images:
+  airflow:
+    pullPolicy: IfNotPresent
+    repository: chandradithya/services-core
+    tag: airflow-ingest-3.2.3-v1
+postgresql:
+  primary:
+    resources:
+      limits:
+        cpu: 300m
+        memory: 256Mi
+      requests:
+        cpu: 50m
+        memory: 128Mi
+scheduler:
+  extraVolumeMounts:
+    - mountPath: /opt/airflow/certs
+      name: elasticsearch-ca
+      readOnly: true
+  extraVolumes:
+    - name: elasticsearch-ca
+      secret:
+        items:
+          - key: ca.crt
+            path: es-ca.crt
+        secretName: elasticsearch-es-http-certs-public
+  logGroomerSidecar:
+    resources:
+      limits:
+        cpu: 100m
+        memory: 128Mi
+      requests:
+        cpu: 10m
+        memory: 32Mi
+  resources:
+    limits:
+      cpu: "1"
+      memory: 1Gi
+    requests:
+      cpu: 200m
+      memory: 512Mi
+statsd:
+  enabled: false
+triggerer:
+  persistence:
+    enabled: false
+  resources:
+    limits:
+      cpu: 300m
+      memory: 512Mi
+    requests:
+      cpu: 50m
+      memory: 256Mi

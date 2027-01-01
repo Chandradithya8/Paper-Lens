@@ -7,7 +7,7 @@ from fastapi.responses import StreamingResponse
 
 from app.api.chat import chat_events, full_response, stream_response
 from app.api.responses import STREAM_RESPONSE, service_errors
-from app.graph import agent_events
+from app.core.graph import agent_events
 from app.models.chat import ChatOptions, ChatRequest, ChatResponse
 
 router = APIRouter(

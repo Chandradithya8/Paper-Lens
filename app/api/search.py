@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query, Request
 from app.api.responses import service_errors
 from app.config import settings
 from app.core import retrieval, tracing
-from app.exceptions import UPSTREAM_ERRORS, upstream_error
+from app.core.exceptions import UPSTREAM_ERRORS, upstream_error
 from app.models.search import PaperResult, SearchRequest, SearchResult
 
 router = APIRouter(tags=["Search"])

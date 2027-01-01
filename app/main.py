@@ -12,7 +12,7 @@ from app.api import agent, chat, context, search
 from app.config import settings
 from app.core import cache, db, retrieval, tracing
 from app.core.startup import initialize
-from app.exceptions import INTERNAL_ERROR, UPSTREAM_STATUS_ERRORS, log_failure
+from app.core.exceptions import INTERNAL_ERROR, UPSTREAM_STATUS_ERRORS, log_failure
 
 
 @asynccontextmanager

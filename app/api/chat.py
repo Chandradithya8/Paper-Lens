@@ -6,7 +6,7 @@ from fastapi.responses import StreamingResponse
 
 from app.api.responses import STREAM_RESPONSE, service_errors
 from app.core import rag, tracing
-from app.exceptions import INTERNAL_ERROR, UPSTREAM_ERRORS, log_failure, upstream_error
+from app.core.exceptions import INTERNAL_ERROR, UPSTREAM_ERRORS, log_failure, upstream_error
 from app.models.chat import ChatOptions, ChatRequest, ChatResponse
 
 router = APIRouter(tags=["Chat"], responses=service_errors("Chat service", "body.question: Field required"))

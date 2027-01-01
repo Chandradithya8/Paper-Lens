@@ -2,7 +2,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from app.api.responses import DATABASE_ERRORS, error, service_errors
 from app.core import context, db, tracing
-from app.exceptions import UPSTREAM_ERRORS, upstream_error
+from app.core.exceptions import UPSTREAM_ERRORS, upstream_error
 from app.models.context import ContextRequest, Paper, PaperStatus
 
 router = APIRouter(tags=["Context"], responses=DATABASE_ERRORS)
